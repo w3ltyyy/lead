@@ -107,3 +107,12 @@ NSInteger LeadExtensionInjected(void);
 // Deleted / edited messages recorded by Anti-Revoke and Anti-Edit.
 @interface LeadMessageLogViewController : UITableViewController
 @end
+
+// Chats excluded from Anti-Revoke: channel ids, or "g…"/"u…" for basic groups / private chats.
+@interface LeadAntiRevokeExclusionsViewController : UITableViewController
+@end
+BOOL LeadIsAntiRevokeExcluded(NSString *channelId);
+void LeadSetAntiRevokeExcluded(NSString *channelId, BOOL excluded, NSString *name);
+NSArray<NSString *> *LeadAntiRevokeExcludedIds(void);
+NSString *LeadAntiRevokeExclusionKey(NSString *peer);
+NSString *LeadTitleForLogEntry(NSDictionary *entry);
