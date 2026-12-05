@@ -161,16 +161,31 @@ void LeadSettingsSyncStart(void) {
   // Any defaults change: Lead's settings change through several paths (switches, the
   // profile eye, exclusions, import), and Telegram writes its own keys too. A short
   // pause, then the snapshot decides whether anything Lead shares changed.
-  [center addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(__unused NSNotification *note) {
+  //
+  // No observer queue here. This notification is posted on whatever thread wrote the
+  // defaults, and with queue:mainQueue that thread waits until the block has run on the
+  // main thread. Telegram writes defaults from its Postbox queue while the main thread
+  // sits in a sync call on that same queue at launch: both wait forever, a black screen.
+  void (^scheduleWrite)(void) = ^{
     if (sApplying || sWriteScheduled) return;
     sWriteScheduled = YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
       sWriteScheduled = NO;
       LeadSyncWrite();
     });
+  };
+  [center addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(__unused NSNotification *note) {
+    // On the main thread right away, so sApplying still covers Lead's own writes.
+    if ([NSThread isMainThread]) {
+      scheduleWrite();
+    } else {
+      dispatch_async(dispatch_get_main_queue(), scheduleWrite);
+    }
   }];
-  [center addObserverForName:@"UIApplicationDidBecomeActiveNotification" object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(__unused NSNotification *note) {
-    LeadSyncRead();
+  [center addObserverForName:@"UIApplicationDidBecomeActiveNotification" object:nil queue:nil usingBlock:^(__unused NSNotification *note) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      LeadSyncRead();
+    });
   }];
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
     LeadSettingsSyncNow();

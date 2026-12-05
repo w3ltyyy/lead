@@ -894,7 +894,15 @@ extern "C" BOOL LeadSendRawRequest(NSData *payload, void (^done)(NSData *result,
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   for (NSString *name in @[ @"LeadSettingsDidChangeNotification", @"UIApplicationDidBecomeActiveNotification",
                             @"UIApplicationDidEnterBackgroundNotification" ]) {
-    [center addObserverForName:name object:nil queue:[NSOperationQueue mainQueue] usingBlock:sync];
+    // No observer queue: with queue:mainQueue a post from another thread waits for the main
+    // thread, and if the main thread is waiting on that thread, both hang (see LeadSync.m).
+    [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
+      if ([NSThread isMainThread]) {
+        sync(note);
+      } else {
+        dispatch_async(dispatch_get_main_queue(), ^{ sync(note); });
+      }
+    }];
   }
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
     sync(nil);
