@@ -396,6 +396,174 @@ extension Api {
     }
 }
 extension Api {
+    enum InputAiComposeStyle: TypeConstructorDescription {
+        class Cons_inputAiComposeStyle: TypeConstructorDescription {
+            var flags: Int32
+            var tone: Api.InputAiComposeTone?
+            var toLang: String?
+            init(flags: Int32, tone: Api.InputAiComposeTone?, toLang: String?) {
+                self.flags = flags
+                self.tone = tone
+                self.toLang = toLang
+            }
+        }
+        case inputAiComposeStyle(Cons_inputAiComposeStyle)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .inputAiComposeStyle(let _data):
+                if boxed {
+                    buffer.appendInt32(-1474231824)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    _data.tone!.serialize(buffer, true)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeString(_data.toLang!, buffer: buffer, boxed: false)
+                }
+                break
+            }
+        }
+
+        static func parse_inputAiComposeStyle(_ reader: BufferReader) -> InputAiComposeStyle? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Api.InputAiComposeTone?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                if let signature = reader.readInt32() {
+                    _2 = Api.parse(reader, signature: signature) as? Api.InputAiComposeTone
+                }
+            }
+            var _3: String?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _3 = parseString(reader)
+            }
+            let _c1 = _1 != nil
+            let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _3 != nil
+            if _c1 && _c2 && _c3 {
+                return Api.InputAiComposeStyle.inputAiComposeStyle(Cons_inputAiComposeStyle(flags: _1!, tone: _2, toLang: _3))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
+    enum InputAiComposeTone: TypeConstructorDescription {
+        class Cons_inputAiComposeToneDefault: TypeConstructorDescription {
+            var tone: String
+            init(tone: String) {
+                self.tone = tone
+            }
+        }
+        class Cons_inputAiComposeToneID: TypeConstructorDescription {
+            var id: Int64
+            var accessHash: Int64
+            init(id: Int64, accessHash: Int64) {
+                self.id = id
+                self.accessHash = accessHash
+            }
+        }
+        class Cons_inputAiComposeToneSingleUse: TypeConstructorDescription {
+            var customPrompt: String
+            init(customPrompt: String) {
+                self.customPrompt = customPrompt
+            }
+        }
+        class Cons_inputAiComposeToneSlug: TypeConstructorDescription {
+            var slug: String
+            init(slug: String) {
+                self.slug = slug
+            }
+        }
+        case inputAiComposeToneDefault(Cons_inputAiComposeToneDefault)
+        case inputAiComposeToneID(Cons_inputAiComposeToneID)
+        case inputAiComposeToneSingleUse(Cons_inputAiComposeToneSingleUse)
+        case inputAiComposeToneSlug(Cons_inputAiComposeToneSlug)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .inputAiComposeToneDefault(let _data):
+                if boxed {
+                    buffer.appendInt32(535407039)
+                }
+                serializeString(_data.tone, buffer: buffer, boxed: false)
+                break
+            case .inputAiComposeToneID(let _data):
+                if boxed {
+                    buffer.appendInt32(125026432)
+                }
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
+                break
+            case .inputAiComposeToneSingleUse(let _data):
+                if boxed {
+                    buffer.appendInt32(235681199)
+                }
+                serializeString(_data.customPrompt, buffer: buffer, boxed: false)
+                break
+            case .inputAiComposeToneSlug(let _data):
+                if boxed {
+                    buffer.appendInt32(530584407)
+                }
+                serializeString(_data.slug, buffer: buffer, boxed: false)
+                break
+            }
+        }
+
+        static func parse_inputAiComposeToneDefault(_ reader: BufferReader) -> InputAiComposeTone? {
+            var _1: String?
+            _1 = parseString(reader)
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.InputAiComposeTone.inputAiComposeToneDefault(Cons_inputAiComposeToneDefault(tone: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_inputAiComposeToneID(_ reader: BufferReader) -> InputAiComposeTone? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            if _c1 && _c2 {
+                return Api.InputAiComposeTone.inputAiComposeToneID(Cons_inputAiComposeToneID(id: _1!, accessHash: _2!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_inputAiComposeToneSingleUse(_ reader: BufferReader) -> InputAiComposeTone? {
+            var _1: String?
+            _1 = parseString(reader)
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.InputAiComposeTone.inputAiComposeToneSingleUse(Cons_inputAiComposeToneSingleUse(customPrompt: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_inputAiComposeToneSlug(_ reader: BufferReader) -> InputAiComposeTone? {
+            var _1: String?
+            _1 = parseString(reader)
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.InputAiComposeTone.inputAiComposeToneSlug(Cons_inputAiComposeToneSlug(slug: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
     enum InputBotInlineMessageID: TypeConstructorDescription {
         class Cons_inputBotInlineMessageID: TypeConstructorDescription {
             var dcId: Int32

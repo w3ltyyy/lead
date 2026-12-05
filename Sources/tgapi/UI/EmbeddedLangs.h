@@ -129,11 +129,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"CANCEL" : @"İptal",
       @"DISCLAIMER" : @"Yasal Uyarı",
       @"AUTHOR_MESSAGE" :
-          @"Bu Telegram eklentisi yalnızca kişisel ve eğitim amaçlıdır. Telegram ile "
-          @"hiçbir bağımız yoktur. Telegram adı ve logosu dahil tüm ticari markalar, "
-          @"ilgili sahiplerine aittir. Bunu kuralları çiğnemek veya Telegram'ın şartlarını "
-          @"ihlal etmek için kullanmayın; işler ters giderse sorumluluk kabul edilmez. "
-          @"Kullanım tamamen sizin sorumluluğunuzdadır.\n\nLead Team tarafından yapılmıştır",
+          @"Lead, Telegram için bağımsız bir eklentidir. Telegram FZ-LLC ile bağlantılı değildir ve onun tarafından onaylanmamıştır; Telegram adı ve logosu sahiplerine aittir.\n\nEklenti yalnızca cihazınızda çalışır ve geliştiriciye hiçbir şey göndermez. Kullanarak Telegram kurallarına uymaktan ve hesabınız için olası sonuçlardan siz sorumlu olursunuz.\n\nHata mı buldunuz ya da bir fikriniz mi var? @Leadgramm’a yazın.",
     };
   }
 
@@ -242,14 +238,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"OK" : @"موافق",
       @"CANCEL" : @"إلغاء",
       @"AUTHOR_MESSAGE" :
-          @"هذا التعديل على تيليجرام مخصص للاستخدام الشخصي والتعليمي فقط. نحن "
-          @"لسنا تابعين لتيليجرام بأي شكل من الأشكال. جميع العلامات التجارية، "
-          @"بما في ذلك اسم تيليجرام وشعاره، تعود لأصحابها. لا تستخدم هذا "
-          @"التعديل لكسر القوانين أو القيام بأي شيء مريب أو مخالف لشروط "
-          @"استخدام تيليجرام — نحن غير مسؤولين إذا حدث أي شيء غير متوقع. "
-          @"استخدمه على مسؤوليتك الخاصة.\n\nأيضًا... إذا أعجبك، قل شيئًا. أنا "
-          @"حرفيًا أعيش على التقدير.\n\nوإذا كنت ترغب في دعمي بالتبرع بدولار أو "
-          @"اثنين، تواصل معي على تيليجرام.",
+          @"Lead إضافة مستقلة لتيليجرام، وهي غير تابعة لشركة Telegram FZ-LLC ولا معتمدة منها؛ اسم تيليجرام وشعاره ملك لأصحابهما.\n\nتعمل الإضافة على جهازك فقط ولا ترسل أي شيء إلى المطوّر. باستخدامها تكون مسؤولًا عن الالتزام بقواعد تيليجرام وعن أي عواقب محتملة على حسابك.\n\nوجدت خطأ أو لديك فكرة؟ راسلنا على @Leadgramm.",
     };
   }
   if ([code isEqualToString:@"ja"]) {
@@ -371,15 +360,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"CANCEL" : @"キャンセル",
       @"DISCLAIMER" : @"免責事項",
       @"AUTHOR_MESSAGE" :
-          @"このTweakは個人的かつ教育目的のみで提供されており、Telegram "
-          @"とは一切関係がありません。Telegram "
-          @"の名称やロゴなどの商標はそれぞれの所有者に帰属します。違反行為や規"
-          @"約違反に使わないでください。何か問題が発生しても開発者は責任を負い"
-          @"ません。すべて自己責任でご使用ください。\n "
-          @"\nそれと、もし気に入ったら何か感想をください。正直、評価が励みにな"
-          @"ります。\n "
-          @"\nまた、1～2ドル寄付してサポートしたい場合は、Telegramで連絡してく"
-          @"ださい。",
+          @"Lead は Telegram 向けの独立したツイークで、Telegram FZ-LLC とは関係がなく、承認も受けていません。Telegram の名称とロゴは各所有者に帰属します。\n\nツイークはお使いの端末上でのみ動作し、開発者には何も送信しません。ご利用の際は、Telegram の規約を守ること、およびアカウントに生じうる結果について、ご自身で責任を負うものとします。\n\nバグやアイデアは @Leadgramm までお寄せください。",
     };
   }
   if ([code isEqualToString:@"en"]) {
@@ -511,12 +492,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"CANCEL" : @"Cancel",
       @"DISCLAIMER" : @"Disclaimer",
       @"AUTHOR_MESSAGE" :
-          @"This Telegram tweak is for personal and educational use only. We "
-          @"are not affiliated with Telegram in any way. All trademarks, "
-          @"including the Telegram name and logo, belong to their respective "
-          @"owners. Don't use this to break rules or violate Telegram's terms "
-          @"— we're not responsible if things go sideways. Use at your own "
-          @"risk.\n\nMade by Lead Team",
+          @"Lead is an independent Telegram tweak. It isn't affiliated with or endorsed by Telegram FZ-LLC; the Telegram name and logo belong to their owners.\n\nThe tweak works only on your device and sends nothing to the developer. By using it, you're responsible for following Telegram's rules and for any consequences for your account.\n\nFound a bug or have an idea? Write to @Leadgramm.",
     };
   }
   if ([code isEqualToString:@"es"]) {
@@ -643,15 +619,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"CANCEL" : @"Cancelar",
       @"DISCLAIMER" : @"Aviso legal",
       @"AUTHOR_MESSAGE" :
-          @"Este ajuste de Telegram es solo para uso personal y educativo. No "
-          @"estamos afiliados con Telegram de ninguna manera. Todas las marcas "
-          @"registradas, incluido el nombre y logo de Telegram, pertenecen a "
-          @"sus respectivos propietarios. No uses esto para romper reglas, "
-          @"hacer cosas sospechosas o violar los términos de Telegram — no nos "
-          @"hacemos responsables si algo sale mal. Úsalo bajo tu propio "
-          @"riesgo.\n\nAdemás... si te gusta, dilo. En serio, vivo del "
-          @"reconocimiento.\n\nY también... si quieres apoyarme donando uno o "
-          @"dos dólares, contáctame por Telegram.",
+          @"Lead es un tweak independiente para Telegram. No está afiliado ni respaldado por Telegram FZ-LLC; el nombre y el logotipo de Telegram pertenecen a sus propietarios.\n\nEl tweak funciona solo en tu dispositivo y no envía nada al desarrollador. Al usarlo, tú eres responsable de cumplir las normas de Telegram y de las posibles consecuencias para tu cuenta.\n\n¿Encontraste un error o tienes una idea? Escribe a @Leadgramm.",
     };
   }
   if ([code isEqualToString:@"it"]) {
@@ -783,15 +751,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"CANCEL" : @"Annulla",
       @"DISCLAIMER" : @"Avvertenza",
       @"AUTHOR_MESSAGE" :
-          @"Questa modifica per Telegram è solo per uso personale ed "
-          @"educativo. Non siamo in alcun modo affiliati con Telegram. Tutti i "
-          @"marchi, incluso il nome e il logo di Telegram, appartengono ai "
-          @"rispettivi proprietari. Non usare questo tweak per infrangere le "
-          @"regole, fare i furbi o violare i termini di Telegram — non siamo "
-          @"responsabili se qualcosa va storto. Usalo a tuo rischio e "
-          @"pericolo. \n\nInoltre… se ti piace, fammelo sapere. Vivo "
-          @"seriamente di approvazione. \n\nE se vuoi supportarmi con una "
-          @"donazione di uno o due dollari, contattami su Telegram.",
+          @"Lead è un tweak indipendente per Telegram. Non è affiliato né approvato da Telegram FZ-LLC; il nome e il logo di Telegram appartengono ai rispettivi proprietari.\n\nIl tweak funziona solo sul tuo dispositivo e non invia nulla allo sviluppatore. Usandolo, sei tu responsabile del rispetto delle regole di Telegram e delle eventuali conseguenze per il tuo account.\n\nHai trovato un bug o hai un’idea? Scrivi a @Leadgramm.",
     };
   }
   if ([code isEqualToString:@"cn"]) {
@@ -889,13 +849,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"OK" : @"确定",
       @"CANCEL" : @"取消",
       @"AUTHOR_MESSAGE" :
-          @"此 Telegram 插件仅供个人和教育用途。我们与 Telegram "
-          @"没有任何关联。所有商标，包括 Telegram "
-          @"的名称和标志，均归其各自所有者所有。请不要用它来违反规则、做灰色操"
-          @"作或违反 Telegram "
-          @"的服务条款——如果出问题，我们概不负责。使用风险自负。\n\n另外……如果"
-          @"你喜欢这个插件，记得说一声。我真的很需要认可来维持动力。\n\n还有……"
-          @"如果你愿意支持我，捐个一两美元的话，可以在 Telegram 上联系我。",
+          @"Lead 是一个独立的 Telegram 插件，与 Telegram FZ-LLC 无关，也未获其认可；Telegram 的名称和标志归其所有者所有。\n\n插件只在你的设备上运行，不会向开发者发送任何内容。使用它即表示你自行负责遵守 Telegram 的规则，并承担账号可能面临的后果。\n\n发现问题或有想法？请联系 @Leadgramm。",
     };
   }
   if ([code isEqualToString:@"ru"]) {
@@ -1161,16 +1115,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"OK" : @"OK",
       @"CANCEL" : @"Annuler",
       @"AUTHOR_MESSAGE" :
-          @"Ce tweak Telegram est uniquement destiné à un usage personnel et "
-          @"éducatif. Nous ne sommes en aucun cas affiliés à Telegram. Toutes "
-          @"les marques, y compris le nom et le logo de Telegram, "
-          @"appartiennent à leurs propriétaires respectifs. N'utilisez pas "
-          @"ceci pour enfreindre les règles, faire des choses louches ou "
-          @"violer les conditions d'utilisation de Telegram — nous ne sommes "
-          @"pas responsables en cas de problème. Utilisez-le à vos risques et "
-          @"périls.\n\nAussi… si ça vous plaît, dites-le. Sérieusement, je vis "
-          @"pour la validation.\n\nEt… si vous voulez me soutenir avec un ou "
-          @"deux euros, contactez-moi sur Telegram.",
+          @"Lead est un tweak indépendant pour Telegram. Il n’est ni affilié à Telegram FZ-LLC ni approuvé par elle ; le nom et le logo de Telegram appartiennent à leurs propriétaires.\n\nLe tweak fonctionne uniquement sur votre appareil et n’envoie rien au développeur. En l’utilisant, vous êtes responsable du respect des règles de Telegram et des conséquences éventuelles pour votre compte.\n\nUn bug ou une idée ? Écrivez à @Leadgramm.",
     };
   }
   if ([code isEqualToString:@"vn"]) {
@@ -1292,14 +1237,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"CANCEL" : @"Hủy",
       @"DISCLAIMER" : @"Tuyên bố miễn trừ",
       @"AUTHOR_MESSAGE" :
-          @"Bản chỉnh sửa Telegram này chỉ dành cho mục đích cá nhân và giáo "
-          @"dục. Chúng tôi không liên kết với Telegram. Mọi nhãn hiệu, bao gồm "
-          @"tên và logo Telegram, thuộc về chủ sở hữu tương ứng. Không sử dụng "
-          @"để vi phạm quy tắc, hành vi mờ ám hoặc điều khoản Telegram - chúng "
-          @"tôi không chịu trách nhiệm nếu có vấn đề phát sinh. Tự chịu rủi ro "
-          @"khi sử dụng. \n \nNếu bạn thích, hãy nói gì đó. Tôi thực sự sống "
-          @"nhờ sự công nhận. \n \nNếu muốn hỗ trợ tôi bằng cách quyên góp, "
-          @"hãy liên hệ với tôi trên Telegram",
+          @"Lead là một tweak độc lập cho Telegram. Nó không liên kết và không được Telegram FZ-LLC chứng thực; tên và logo Telegram thuộc về chủ sở hữu của chúng.\n\nTweak chỉ hoạt động trên thiết bị của bạn và không gửi gì cho nhà phát triển. Khi sử dụng, bạn tự chịu trách nhiệm tuân thủ quy định của Telegram và mọi hậu quả có thể xảy ra với tài khoản.\n\nGặp lỗi hoặc có ý tưởng? Hãy nhắn cho @Leadgramm.",
     };
   }
   if ([code isEqualToString:@"tw"]) {
@@ -1396,12 +1334,7 @@ static inline NSDictionary *GetAllTranslations(NSString *code) {
       @"CANCEL" : @"取消",
       @"DISCLAIMER" : @"免責聲明",
       @"AUTHOR_MESSAGE" :
-          @"本Telegram調整工具僅限於個人及教育用途。我們與Telegram無任何關聯。"
-          @"所有商標，包括Telegram名稱及標誌，皆屬其各自所有者所有。請勿使用本"
-          @"工具違反規則、進行不當行為或違反Telegram的服務條款。若因使用本工具"
-          @"而產生任何問題，我們概不負責，使用者須自行承擔風險。\n "
-          @"\n此外，若您對本工具感到滿意，歡迎提供意見或反饋，您的支持對我們至"
-          @"關重要。\n \n如有意透過小額捐款支持我，請透過Telegram與我聯繫。",
+          @"Lead 是獨立的 Telegram 插件，與 Telegram FZ-LLC 無關，也未獲其認可；Telegram 的名稱與標誌屬於其所有者。\n\n插件只在你的裝置上運作，不會傳送任何內容給開發者。使用它即表示你自行負責遵守 Telegram 的規則，並承擔帳號可能面臨的後果。\n\n發現問題或有想法？請到 @Leadgramm 告訴我們。",
     };
   }
   return nil;

@@ -3,6 +3,7 @@
 #import <mach-o/dyld.h>
 #import <objc/runtime.h>
 #import <os/lock.h>
+#import <UserNotifications/UserNotifications.h>
 
 // Built-in replacement for the "sideload fixer" dylib people inject next to Lead.
 //
@@ -202,6 +203,27 @@ NSString *LeadSharedNotesPath(void) {
   return cached;
 }
 
+// One folder every client signed with the same app groups reaches (Telegram, Turrit,
+// Swiftgram, Nagram on one phone), for settings they share. nil without a shared group.
+NSString *LeadSharedSyncPath(void) {
+  static NSString *cached;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    SEL selector = @selector(containerURLForSecurityApplicationGroupIdentifier:);
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSURL *(*original)(id, SEL, NSString *) = sOrigContainerURL ?: (NSURL *(*)(id, SEL, NSString *))[fm methodForSelector:selector];
+    for (NSString *group in [LeadEntitledAppGroups() sortedArrayUsingSelector:@selector(compare:)]) {
+      NSURL *root = original(fm, selector, group);
+      if (!root) continue;
+      NSString *folder = [root.path stringByAppendingPathComponent:@"Lead/_sync"];
+      [fm createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
+      cached = folder;
+      return;
+    }
+  });
+  return cached;
+}
+
 static NSURL *LeadResolveContainer(id self, SEL _cmd, NSString *group) {
   NSURL *url = sOrigContainerURL(self, _cmd, group);
   if (url) {
@@ -313,6 +335,150 @@ static void LeadHookCloudKitIfLoaded(void) {
   LeadSwizzle(container, NSSelectorFromString(@"_initWithContainerIdentifier:"), (IMP)LeadCKInit, NULL);
 }
 
+#pragma mark - Service notifications
+
+// Telegram's servers also push when something happens elsewhere: a chat or a reaction
+// was read on another device, a message was deleted. The notification service turns
+// those into empty content, and the official build's
+// com.apple.developer.usernotifications.filtering entitlement makes iOS drop them. A
+// re-signed app loses that entitlement (Apple grants it on request only), and iOS then
+// shows the push as the server sent it: "You have a new message", with nothing behind it.
+// Swiftgram has a fallback for exactly this, off by default and reachable only from its
+// debug builds: empty notifications go out silent and blank, and the extension removes
+// them right after. Turn it on when the signature has no filtering entitlement.
+//
+// That fallback covers only content Swiftgram marks as empty. Several of its paths hand
+// back blank content without the mark, and those still showed the server's text: a
+// message whose notification was already displayed (the app or another push got there
+// first), an unknown service push, a push for an account or key the extension can't
+// find. So the content handler itself is wrapped too: whatever comes back with nothing
+// to read goes out as a passive blank notification (no banner, no sound, badge kept)
+// and is removed as soon as it's delivered. Leftovers, when iOS froze the extension
+// before it got to them, go with the next push or when the app becomes active.
+
+static NSString *const kLeadQuietThread = @"empty-notification"; // Swiftgram's own marker
+
+static BOOL (*sOrigBoolForKey)(id, SEL, NSString *);
+static BOOL sLegacyFixQueried = NO;
+
+static BOOL LeadBoolForKey(id self, SEL _cmd, NSString *key) {
+  if ([key isKindOfClass:[NSString class]] && [key isEqualToString:@"legacyNotificationsFix"]) {
+    sLegacyFixQueried = YES;
+    return YES;
+  }
+  return sOrigBoolForKey(self, _cmd, key);
+}
+
+static BOOL LeadTextIsBlank(NSString *text) {
+  return ![text isKindOfClass:[NSString class]] ||
+         [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0;
+}
+
+// Nothing to read: what the filtering entitlement would have let the extension drop.
+static BOOL LeadContentIsBlank(UNNotificationContent *content) {
+  if (!LeadTextIsBlank(content.title) || !LeadTextIsBlank(content.subtitle) || !LeadTextIsBlank(content.body)) return NO;
+  if (content.attachments.count) return NO;
+  // Swiftgram puts custom-emoji text into attributedBody (iOS 18) instead of body.
+  SEL attributed = NSSelectorFromString(@"attributedBody");
+  if ([content respondsToSelector:attributed]) {
+    @try {
+      id value = [content valueForKey:@"attributedBody"];
+      if ([value isKindOfClass:[NSAttributedString class]] && !LeadTextIsBlank([value string])) return NO;
+    } @catch (__unused NSException *e) {
+    }
+  }
+  return YES;
+}
+
+// Removes delivered quiet notifications. With `waitFor`, polls quickly at first
+// (every 40 ms while the extension is still awake right after contentHandler), then
+// backs off to 150 ms for the remaining tries.
+static void LeadRemoveQuietNotifications(NSString *waitFor, NSInteger tries, NSInteger fastTries) {
+  UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+  [center getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification *> *notifications) {
+    NSMutableArray<NSString *> *identifiers = [NSMutableArray array];
+    BOOL seen = waitFor == nil;
+    for (UNNotification *notification in notifications) {
+      if (![notification.request.content.threadIdentifier isEqualToString:kLeadQuietThread]) continue;
+      [identifiers addObject:notification.request.identifier];
+      if (waitFor && [notification.request.identifier isEqualToString:waitFor]) seen = YES;
+    }
+    if (identifiers.count) [center removeDeliveredNotificationsWithIdentifiers:identifiers];
+    if (!seen && tries > 1) {
+      int64_t delayNs = (fastTries > 0 ? 40 : 150) * NSEC_PER_MSEC;
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delayNs), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        LeadRemoveQuietNotifications(waitFor, tries - 1, fastTries > 0 ? fastTries - 1 : 0);
+      });
+    }
+  }];
+}
+
+static void (*sOrigDidReceive)(id, SEL, UNNotificationRequest *, void (^)(UNNotificationContent *));
+
+static void LeadDidReceive(id self, SEL _cmd, UNNotificationRequest *request, void (^handler)(UNNotificationContent *)) {
+  NSString *identifier = request.identifier;
+  void (^wrapped)(UNNotificationContent *) = ^(UNNotificationContent *content) {
+    if (![content isKindOfClass:[UNNotificationContent class]]) {
+      handler(content);
+      return;
+    }
+    if ([content.threadIdentifier isEqualToString:kLeadQuietThread]) {
+      // Swiftgram marks both isEmpty and forceIsEmpty with empty-notification, but
+      // only removes isEmpty on its own. Do a short fast sweep so forceIsEmpty
+      // notifications don't linger in Notification Center.
+      handler(content);
+      LeadRemoveQuietNotifications(identifier, 6, 6);
+      return;
+    }
+    if (!LeadContentIsBlank(content)) {
+      // If Swiftgram's groupUserDefaults was nil, its own removeEmptyNotificationsOnce()
+      // skipped cleanup; do one sweep here so earlier quiet leftovers don't accumulate.
+      if (!sLegacyFixQueried) LeadRemoveQuietNotifications(nil, 1, 0);
+      handler(content);
+      return;
+    }
+    UNMutableNotificationContent *quiet = [content mutableCopy];
+    quiet.title = @" ";
+    quiet.subtitle = @"";
+    quiet.body = @"";
+    quiet.attachments = @[];
+    quiet.sound = nil;
+    quiet.categoryIdentifier = @"";
+    quiet.threadIdentifier = kLeadQuietThread;
+    if (@available(iOS 15.0, *)) {
+      quiet.interruptionLevel = UNNotificationInterruptionLevelPassive;
+      quiet.relevanceScore = 0;
+    }
+    NSLog(@"[Lead] SideloadFix: blank notification %@ goes out quiet and is removed", identifier);
+    handler(quiet);
+    LeadRemoveQuietNotifications(identifier, 20, 10);
+  };
+  sOrigDidReceive(self, _cmd, request, wrapped);
+}
+
+static void LeadHideServiceNotificationsIfNeeded(void) {
+  NSDictionary *extension = [NSBundle mainBundle].infoDictionary[@"NSExtension"];
+  if (![extension isKindOfClass:[NSDictionary class]]) {
+    // The app: clear quiet notifications the extension had no time to remove.
+    [[NSNotificationCenter defaultCenter] addObserverForName:@"UIApplicationDidBecomeActiveNotification" object:nil
+                                                       queue:nil usingBlock:^(__unused NSNotification *note) {
+      LeadRemoveQuietNotifications(nil, 1, 0);
+    }];
+    return;
+  }
+  if (![extension[@"NSExtensionPointIdentifier"] isEqual:@"com.apple.usernotifications.service"]) return;
+  id filtering = LeadEntitlement(@"com.apple.developer.usernotifications.filtering");
+  if ([filtering respondsToSelector:@selector(boolValue)] && [filtering boolValue]) return;
+  LeadSwizzle([NSUserDefaults class], @selector(boolForKey:), (IMP)LeadBoolForKey, (IMP *)&sOrigBoolForKey);
+
+  NSString *principal = extension[@"NSExtensionPrincipalClass"];
+  Class service = [principal isKindOfClass:[NSString class]] ? NSClassFromString(principal) : Nil;
+  BOOL hooked = LeadSwizzle(service, @selector(didReceiveNotificationRequest:withContentHandler:),
+                            (IMP)LeadDidReceive, (IMP *)&sOrigDidReceive);
+  NSLog(@"[Lead] SideloadFix: no notification filtering entitlement, blank notifications go out quiet (handler %@)",
+        hooked ? @"wrapped" : @"not found");
+}
+
 #pragma mark -
 
 static NSString *sLeadSideloadMode = @"off";
@@ -362,6 +528,7 @@ static BOOL LeadOldFixerLoaded(void) {
 __attribute__((constructor))
 static void LeadSideloadFixInit(void) {
   @autoreleasepool {
+    LeadHideServiceNotificationsIfNeeded();
     if (LeadOldFixerLoaded()) {
       NSLog(@"[Lead] SideloadFix: the old sideload fixer is loaded, leaving it in charge");
       sLeadSideloadMode = @"old-fixer";

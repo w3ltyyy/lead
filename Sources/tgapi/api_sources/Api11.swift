@@ -16,6 +16,12 @@ extension Api {
                 self.app = app
             }
         }
+        class Cons_messageActionBotInvite: TypeConstructorDescription {
+            var inviterId: Int64
+            init(inviterId: Int64) {
+                self.inviterId = inviterId
+            }
+        }
         class Cons_messageActionChangeCommunity: TypeConstructorDescription {
             var flags: Int32
             var communityId: Int64?
@@ -228,13 +234,17 @@ extension Api {
             var peerAddress: String
             var transactionId: String
             var comment: String?
-            init(flags: Int32, amount: Int64, peerAddress: String, transactionId: String, comment: String?) {
+            var onrampProviderName: String?
+            init(flags: Int32, amount: Int64, peerAddress: String, transactionId: String, comment: String?, onrampProviderName: String?) {
                 self.flags = flags
                 self.amount = amount
                 self.peerAddress = peerAddress
                 self.transactionId = transactionId
                 self.comment = comment
+                self.onrampProviderName = onrampProviderName
             }
+            // Set when parsed from an older layer: serialize writes that layout back.
+            var legacyConstructor: Int32 = 0
         }
         class Cons_messageActionGroupCall: TypeConstructorDescription {
             var flags: Int32
@@ -480,6 +490,28 @@ extension Api {
                 self.giftNum = giftNum
             }
         }
+        class Cons_messageActionStarGiftOnchainOffer: TypeConstructorDescription {
+            var flags: Int32
+            var offerId: Int64
+            var gift: Api.StarGift
+            var amount: Int64
+            var feeBps: Int32
+            var expiresAt: Int32
+            var offerAddress: String
+            var buyerRefund: Int64?
+            var fine: Int64?
+            init(flags: Int32, offerId: Int64, gift: Api.StarGift, amount: Int64, feeBps: Int32, expiresAt: Int32, offerAddress: String, buyerRefund: Int64?, fine: Int64?) {
+                self.flags = flags
+                self.offerId = offerId
+                self.gift = gift
+                self.amount = amount
+                self.feeBps = feeBps
+                self.expiresAt = expiresAt
+                self.offerAddress = offerAddress
+                self.buyerRefund = buyerRefund
+                self.fine = fine
+            }
+        }
         class Cons_messageActionStarGiftPurchaseOffer: TypeConstructorDescription {
             var flags: Int32
             var gift: Api.StarGift
@@ -640,6 +672,7 @@ extension Api {
         }
         case messageActionBoostApply(Cons_messageActionBoostApply)
         case messageActionBotAllowed(Cons_messageActionBotAllowed)
+        case messageActionBotInvite(Cons_messageActionBotInvite)
         case messageActionChangeCommunity(Cons_messageActionChangeCommunity)
         case messageActionChangeCreator(Cons_messageActionChangeCreator)
         case messageActionChannelCreate(Cons_messageActionChannelCreate)
@@ -695,6 +728,7 @@ extension Api {
         case messageActionSetChatWallPaper(Cons_messageActionSetChatWallPaper)
         case messageActionSetMessagesTTL(Cons_messageActionSetMessagesTTL)
         case messageActionStarGift(Cons_messageActionStarGift)
+        case messageActionStarGiftOnchainOffer(Cons_messageActionStarGiftOnchainOffer)
         case messageActionStarGiftPurchaseOffer(Cons_messageActionStarGiftPurchaseOffer)
         case messageActionStarGiftPurchaseOfferDeclined(Cons_messageActionStarGiftPurchaseOfferDeclined)
         case messageActionStarGiftUnique(Cons_messageActionStarGiftUnique)
@@ -730,6 +764,12 @@ extension Api {
                 if Int(_data.flags) & Int(1 << 2) != 0 {
                     _data.app!.serialize(buffer, true)
                 }
+                break
+            case .messageActionBotInvite(let _data):
+                if boxed {
+                    buffer.appendInt32(-452349573)
+                }
+                serializeInt64(_data.inviterId, buffer: buffer, boxed: false)
                 break
             case .messageActionChangeCommunity(let _data):
                 if boxed {
@@ -967,8 +1007,21 @@ extension Api {
                 serializeInt32(_data.unclaimedCount, buffer: buffer, boxed: false)
                 break
             case .messageActionGramTransfer(let _data):
+                if _data.legacyConstructor == -1825969613 {
+                    if boxed {
+                        buffer.appendInt32(-1825969613)
+                    }
+                    serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                    serializeInt64(_data.amount, buffer: buffer, boxed: false)
+                    serializeString(_data.peerAddress, buffer: buffer, boxed: false)
+                    serializeString(_data.transactionId, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 0) != 0 {
+                        serializeString(_data.comment!, buffer: buffer, boxed: false)
+                    }
+                    break
+                }
                 if boxed {
-                    buffer.appendInt32(-1825969613)
+                    buffer.appendInt32(888697961)
                 }
                 serializeInt32(_data.flags, buffer: buffer, boxed: false)
                 serializeInt64(_data.amount, buffer: buffer, boxed: false)
@@ -976,6 +1029,9 @@ extension Api {
                 serializeString(_data.transactionId, buffer: buffer, boxed: false)
                 if Int(_data.flags) & Int(1 << 0) != 0 {
                     serializeString(_data.comment!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 2) != 0 {
+                    serializeString(_data.onrampProviderName!, buffer: buffer, boxed: false)
                 }
                 break
             case .messageActionGroupCall(let _data):
@@ -1254,6 +1310,24 @@ extension Api {
                     serializeInt32(_data.giftNum!, buffer: buffer, boxed: false)
                 }
                 break
+            case .messageActionStarGiftOnchainOffer(let _data):
+                if boxed {
+                    buffer.appendInt32(1145726312)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.offerId, buffer: buffer, boxed: false)
+                _data.gift.serialize(buffer, true)
+                serializeInt64(_data.amount, buffer: buffer, boxed: false)
+                serializeInt32(_data.feeBps, buffer: buffer, boxed: false)
+                serializeInt32(_data.expiresAt, buffer: buffer, boxed: false)
+                serializeString(_data.offerAddress, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 4) != 0 {
+                    serializeInt64(_data.buyerRefund!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 5) != 0 {
+                    serializeInt64(_data.fine!, buffer: buffer, boxed: false)
+                }
+                break
             case .messageActionStarGiftPurchaseOffer(let _data):
                 if boxed {
                     buffer.appendInt32(2000845012)
@@ -1466,6 +1540,17 @@ extension Api {
             let _c3 = (Int(_1 ?? 0) & Int(1 << 2) == 0) || _3 != nil
             if _c1 && _c2 && _c3 {
                 return Api.MessageAction.messageActionBotAllowed(Cons_messageActionBotAllowed(flags: _1!, domain: _2, app: _3))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_messageActionBotInvite(_ reader: BufferReader) -> MessageAction? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.MessageAction.messageActionBotInvite(Cons_messageActionBotInvite(inviterId: _1!))
             }
             else {
                 return nil
@@ -1901,13 +1986,45 @@ extension Api {
             if Int(_1 ?? 0) & Int(1 << 0) != 0 {
                 _5 = parseString(reader)
             }
+            var _6: String?
+            if Int(_1 ?? 0) & Int(1 << 2) != 0 {
+                _6 = parseString(reader)
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _5 != nil
+            let _c6 = (Int(_1 ?? 0) & Int(1 << 2) == 0) || _6 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 {
+                return Api.MessageAction.messageActionGramTransfer(Cons_messageActionGramTransfer(flags: _1!, amount: _2!, peerAddress: _3!, transactionId: _4!, comment: _5, onrampProviderName: _6))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_messageActionGramTransfer_9329ea33(_ reader: BufferReader) -> MessageAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: String?
+            _3 = parseString(reader)
+            var _4: String?
+            _4 = parseString(reader)
+            var _5: String?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _5 = parseString(reader)
+            }
             let _c1 = _1 != nil
             let _c2 = _2 != nil
             let _c3 = _3 != nil
             let _c4 = _4 != nil
             let _c5 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _5 != nil
             if _c1 && _c2 && _c3 && _c4 && _c5 {
-                return Api.MessageAction.messageActionGramTransfer(Cons_messageActionGramTransfer(flags: _1!, amount: _2!, peerAddress: _3!, transactionId: _4!, comment: _5))
+                let _result = Cons_messageActionGramTransfer(flags: _1!, amount: _2!, peerAddress: _3!, transactionId: _4!, comment: _5, onrampProviderName: nil)
+                _result.legacyConstructor = -1825969613
+                return Api.MessageAction.messageActionGramTransfer(_result)
             }
             else {
                 return nil
@@ -2432,6 +2549,47 @@ extension Api {
             let _c13 = (Int(_1 ?? 0) & Int(1 << 19) == 0) || _13 != nil
             if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 && _c12 && _c13 {
                 return Api.MessageAction.messageActionStarGift(Cons_messageActionStarGift(flags: _1!, gift: _2!, message: _3, convertStars: _4, upgradeMsgId: _5, upgradeStars: _6, fromId: _7, peer: _8, savedId: _9, prepaidUpgradeHash: _10, giftMsgId: _11, toId: _12, giftNum: _13))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_messageActionStarGiftOnchainOffer(_ reader: BufferReader) -> MessageAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Api.StarGift?
+            if let signature = reader.readInt32() {
+                _3 = Api.parse(reader, signature: signature) as? Api.StarGift
+            }
+            var _4: Int64?
+            _4 = reader.readInt64()
+            var _5: Int32?
+            _5 = reader.readInt32()
+            var _6: Int32?
+            _6 = reader.readInt32()
+            var _7: String?
+            _7 = parseString(reader)
+            var _8: Int64?
+            if Int(_1 ?? 0) & Int(1 << 4) != 0 {
+                _8 = reader.readInt64()
+            }
+            var _9: Int64?
+            if Int(_1 ?? 0) & Int(1 << 5) != 0 {
+                _9 = reader.readInt64()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = _7 != nil
+            let _c8 = (Int(_1 ?? 0) & Int(1 << 4) == 0) || _8 != nil
+            let _c9 = (Int(_1 ?? 0) & Int(1 << 5) == 0) || _9 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 {
+                return Api.MessageAction.messageActionStarGiftOnchainOffer(Cons_messageActionStarGiftOnchainOffer(flags: _1!, offerId: _2!, gift: _3!, amount: _4!, feeBps: _5!, expiresAt: _6!, offerAddress: _7!, buyerRefund: _8, fine: _9))
             }
             else {
                 return nil

@@ -292,14 +292,7 @@ NSString *LeadBundlePath(void) {
       @"CANCEL" : @"Cancel",
       @"DISCLAIMER" : @"Disclaimer",
       @"AUTHOR_MESSAGE" :
-          @"This Telegram tweak is for personal and educational use only. We "
-          @"are not affiliated with Telegram in any way. All trademarks, "
-          @"including the Telegram name and logo, belong to their respective "
-          @"owners. Don't use this to break rules or violate Telegram's terms "
-          @"— we're not responsible if things go sideways. Use at your own "
-          @"risk.\n\nAlso… if you like it, say something. I seriously live off "
-          @"validation.\n\nIf you want to support the project, feel free to "
-          @"reach out on Telegram.",
+          @"Lead is an independent Telegram tweak. It isn't affiliated with or endorsed by Telegram FZ-LLC; the Telegram name and logo belong to their owners.\n\nThe tweak works only on your device and sends nothing to the developer. By using it, you're responsible for following Telegram's rules and for any consequences for your account.\n\nFound a bug or have an idea? Write to @Leadgramm.",
     };
   });
 

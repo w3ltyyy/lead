@@ -1,0 +1,130 @@
+# Follows Telegram: once a day looks for a new Telegram-iOS release tag. When there is
+# one, regenerates Lead's built-in API (tools/update_api.py), builds the tweak and opens
+# a pull request with the report and the build result. A failed build still opens the
+# PR, as a draft with the compiler errors, so the fix starts from there.
+#
+# Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+# requests". Without it the branch is pushed and an issue links to it instead.
+name: Telegram API update
+
+on:
+    schedule:
+        - cron: '23 5 * * *'
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: 'Telegram-iOS tag, e.g. release-13.6 (empty: the newest)'
+                required: false
+                type: string
+
+permissions:
+    contents: write
+    pull-requests: write
+    issues: write
+
+concurrency:
+    group: api-update
+    cancel-in-progress: false
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        outputs:
+            tag: ${{ steps.look.outputs.tag }}
+            new: ${{ steps.look.outputs.new }}
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Look for a new Telegram release
+              id: look
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  WANTED: ${{ inputs.tag }}
+              run: |
+                  python3 tools/update_api.py --check "$WANTED" | tee -a "$GITHUB_OUTPUT"
+                  tag=$(grep '^tag=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
+                  # Already proposed (open, merged or closed): don't propose it again.
+                  if [ -z "$WANTED" ] && [ -n "$(gh pr list --state all --head "api/$tag" --json number --jq '.[].number')" ]; then
+                      echo "api/$tag was already proposed"
+                      echo "new=false" >> "$GITHUB_OUTPUT"
+                  fi
+
+    update:
+        needs: check
+        if: needs.check.outputs.new == 'true'
+        runs-on: macos-latest
+        env:
+            TAG: ${{ needs.check.outputs.tag }}
+            GH_TOKEN: ${{ github.token }}
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Regenerate the API
+              run: python3 tools/update_api.py --apply "$TAG" --report "$RUNNER_TEMP/report.md"
+
+            - name: Set up Theos
+              uses: waruhachi/theos-action@v2.4.6
+              with:
+                  theos-src: 'waruhachi/theos'
+                  theos-branch: 'main'
+                  sdks-src: 'waruhachi/sdks'
+                  sdks-branch: 'main'
+
+            - name: Install dpkg
+              run: brew install dpkg
+
+            - name: Build
+              id: build
+              shell: bash
+              run: |
+                  set +e
+                  make clean package FINALPACKAGE=1 > "$RUNNER_TEMP/build.log" 2>&1
+                  status=$?
+                  echo "ok=$([ $status -eq 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+                  tail -40 "$RUNNER_TEMP/build.log"
+
+            - name: Open the pull request
+              shell: bash
+              run: |
+                  branch="api/$TAG"
+                  body="$RUNNER_TEMP/body.md"
+                  {
+                      cat "$RUNNER_TEMP/report.md"
+                      echo
+                      if [ "${{ steps.build.outputs.ok }}" = "true" ]; then
+                          echo "**Build:** passes. Still test on a device before releasing: the compatibility page shows whether parsing works."
+                      else
+                          echo "**Build:** fails, see the errors below (usually TLParser reading a field that moved)."
+                          echo
+                          echo '```'
+                          grep -E "error:|error " "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*m//g' | head -30
+                          echo '```'
+                      fi
+                      echo
+                      echo "Made by \`.github/workflows/api-update.yml\` (run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+                  } > "$body"
+
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git switch -c "$branch"
+                  git add Sources/tgapi/api_sources Sources/tgapi/Constants.h tools/api_state.json
+                  git commit -m "Update the built-in API to Telegram-iOS $TAG"
+                  git push --force origin "$branch"
+
+                  title="Telegram API: $TAG"
+                  draft=""
+                  [ "${{ steps.build.outputs.ok }}" = "true" ] || draft="--draft"
+                  if ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" --title "$title" --body-file "$body" $draft; then
+                      echo "Pull requests from Actions are off; opening an issue instead."
+                      compare="${{ github.server_url }}/${{ github.repository }}/compare/${{ github.event.repository.default_branch }}...$branch?expand=1"
+                      { echo "Open the pull request: $compare"; echo; cat "$body"; } > "$RUNNER_TEMP/issue.md"
+                      gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+                  fi
+
+            - name: Keep the build log
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: build-log
+                  path: ${{ runner.temp }}/build.log
+                  if-no-files-found: ignore

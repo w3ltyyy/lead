@@ -138,6 +138,65 @@ static const NSUInteger kLeadExtensionPatchLimit = 2 << 20;
 
 static __weak id sLeadRequestService;
 
+// Telegram's Rust engine factory declines whenever MTApiEnvironment has datacenter
+// address overrides, and the network then stays on MtProtoKit, which Lead hooks.
+// This dictionary is how that check sees "one more entry": its count says so, while
+// lookups and enumeration only ever give the real overrides. MtProtoKit looks up
+// overrides by datacenter id and enumerates them once to seed its address list, so
+// nothing reaches its list of datacenters or the keychain.
+@interface LeadEngineGuardOverrides : NSDictionary
+@property (nonatomic, copy, readonly) NSDictionary *base;
+- (instancetype)initWithBase:(NSDictionary *)base;
+@end
+
+@implementation LeadEngineGuardOverrides
+- (instancetype)initWithBase:(NSDictionary *)base {
+  self = [super init];
+  if (self) _base = [base copy] ?: @{};
+  return self;
+}
+- (NSUInteger)count {
+  return _base.count + 1;
+}
+- (id)objectForKey:(id)key {
+  return [_base objectForKey:key];
+}
+- (NSEnumerator *)keyEnumerator {
+  return [_base keyEnumerator];
+}
+- (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)state objects:(id __unsafe_unretained [])buffer count:(NSUInteger)len {
+  return [_base countByEnumeratingWithState:state objects:buffer count:len];
+}
+- (void)enumerateKeysAndObjectsWithOptions:(NSEnumerationOptions)opts usingBlock:(void (NS_NOESCAPE ^)(id, id, BOOL *))block {
+  [_base enumerateKeysAndObjectsWithOptions:opts usingBlock:block];
+}
+- (void)enumerateKeysAndObjectsUsingBlock:(void (NS_NOESCAPE ^)(id, id, BOOL *))block {
+  [_base enumerateKeysAndObjectsUsingBlock:block];
+}
+// Bulk readers size their buffers from -count: fill the extra slot instead of leaving garbage.
+- (void)getObjects:(id __unsafe_unretained [])objects andKeys:(id __unsafe_unretained [])keys count:(NSUInteger)count {
+  NSUInteger i = 0;
+  for (id key in _base) {
+    if (i >= count) return;
+    if (objects) objects[i] = _base[key];
+    if (keys) keys[i] = key;
+    i++;
+  }
+  for (; i < count; i++) {
+    if (objects) objects[i] = (id)kCFNull;
+    if (keys) keys[i] = (id)kCFNull;
+  }
+}
+- (id)copyWithZone:(NSZone *)zone {
+  return self;
+}
+- (id)mutableCopyWithZone:(NSZone *)zone {
+  return [_base mutableCopy];
+}
+@end
+
+static char kLeadOverridesCacheKey;
+
 // What's in the notification extension too (see %ctor). While the app is suspended
 // that extension is who stores new messages: unpatched, they reach the database with
 // their timers, noforwards flags and deletions already applied, and the app can't
@@ -146,6 +205,23 @@ static __weak id sLeadRequestService;
 %group NetworkHooks
 
 %hook MTApiEnvironment
+- (NSDictionary *)datacenterAddressOverrides {
+  NSDictionary *overrides = %orig;
+  BOOL isGuard = [overrides isKindOfClass:[LeadEngineGuardOverrides class]];
+  if (![[NSUserDefaults standardUserDefaults] boolForKey:kKeepMtProtoKit]) {
+    return isGuard ? ((LeadEngineGuardOverrides *)overrides).base : overrides;
+  }
+  if (isGuard) return overrides;
+  // Read on every connection: answer from a cache while the real value is the same.
+  LeadEngineGuardOverrides *cached = objc_getAssociatedObject(self, &kLeadOverridesCacheKey);
+  if (cached && (cached.base == overrides || [cached.base isEqualToDictionary:overrides ?: @{}])) {
+    return cached;
+  }
+  LeadEngineGuardOverrides *guard = [[LeadEngineGuardOverrides alloc] initWithBase:overrides];
+  objc_setAssociatedObject(self, &kLeadOverridesCacheKey, guard, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return guard;
+}
+
 - (id)initWithDeviceModelName:(NSString *)deviceModelName {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSString *custom = [defaults boolForKey:kFakeDeviceEnabled] ? [defaults stringForKey:kFakeDeviceName] : nil;
@@ -450,12 +526,41 @@ static __weak id sLeadRequestService;
     // Anti-Self-Destruct's or Anti-Auto-Delete's business). channelId 0 = no channel.
     static BOOL LeadKeepDeletedIds(uint8_t *ids, int32_t count, int64_t channelId, BOOL antiRevoke) {
   NSMutableArray *kept = [NSMutableArray array];
+  // Chats the user excluded from Anti-Revoke: let their deletions through
+  // (timer-based ones are still kept by Anti-Self-Destruct / Anti-Auto-Delete).
+  // Channels are stored as bare ids, basic groups and private chats as "g…"/"u…".
+  // updateDeleteMessages carries no chat, so those are matched per message through
+  // the chat Lead saw it in; an id it never saw stays kept.
+  NSArray *excludedPeers = nil;
+  // Anti-Revoke can be limited to private chats / groups / channels.
+  BOOL scoped = antiRevoke && ![TLParser antiRevokeCoversAllChats];
+  if (antiRevoke) {
+    NSArray *excluded = [[NSUserDefaults standardUserDefaults] arrayForKey:kAntiRevokeExcludedChannels];
+    if (channelId != 0) {
+      if ([excluded containsObject:[NSString stringWithFormat:@"%lld", channelId]])
+        antiRevoke = NO;
+    } else {
+      NSMutableArray *peers = [NSMutableArray array];
+      for (id item in excluded)
+        if ([item isKindOfClass:[NSString class]] && ([item hasPrefix:@"g"] || [item hasPrefix:@"u"]))
+          [peers addObject:item];
+      excludedPeers = peers;
+    }
+  }
   for (int32_t k = 0; k < count; k++) {
     int32_t messageId = 0;
     memcpy(&messageId, ids + k * 4, 4);
     if (messageId == 0)
       continue;
-    BOOL keep = antiRevoke || (channelId != 0
+    BOOL revoke = antiRevoke;
+    if (revoke && excludedPeers.count) {
+      NSString *peer = [TLParser peerTagForGlobalId:messageId];
+      if (peer && [excludedPeers containsObject:peer])
+        revoke = NO;
+    }
+    if (revoke && scoped && ![TLParser antiRevokeKeepsMessage:messageId channelId:channelId])
+      revoke = NO;
+    BOOL keep = revoke || (channelId != 0
                                    ? [TLParser isMessageSelfDestructing:@(messageId) channelId:channelId]
                                    : [TLParser isMessageSelfDestructing:@(messageId)]);
     if (!keep)
@@ -757,6 +862,11 @@ extern "C" BOOL LeadSendRawRequest(NSData *payload, void (^done)(NSData *result,
     %ctor {
   BOOL inExtension = LeadIsNotificationExtensionProcess();
   if (inExtension && !LeadIsNotificationServiceProcess()) {
+    return;
+  }
+  // Share, widget, Siri and broadcast extensions: Lead's settings don't reach them
+  // (their defaults are their own), and they run under a tight memory limit.
+  if (!inExtension && [[NSBundle mainBundle].bundlePath hasSuffix:@".appex"]) {
     return;
   }
 

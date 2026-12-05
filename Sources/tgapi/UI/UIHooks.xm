@@ -1882,6 +1882,12 @@ static void hook() {
         NSLog(@"[Lead] Skipping UI hooks inside notification extension");
         return;
     }
+    // Other extensions (share sheet above all) get nothing from Lead's UI, and the
+    // share sheet is killed by iOS once it goes over its memory limit.
+    if ([bundle.bundlePath hasSuffix:@".appex"]) {
+        NSLog(@"[Lead] Skipping UI hooks inside app extension");
+        return;
+    }
 
     NSLog(@"[Lead] Tweak initializing...");
     
@@ -1900,11 +1906,18 @@ static void hook() {
     
     [LeadAntiRevokeUpdater shared];
     [LeadDeletionBanner install];
+    LeadUpdatesStart();
     
     [[NSUserDefaults standardUserDefaults] registerDefaults:@{
         kDisableAllAds: @NO,
         kGhostModeEnabled: @NO,
         kAntiRevoke: @NO,
+        kAntiRevokePrivate: @YES,
+        kAntiRevokeGroups: @YES,
+        kAntiRevokeChannels: @YES,
+        kDeletionBannerPrivate: @YES,
+        kDeletionBannerGroups: @YES,
+        kDeletionBannerChannels: @YES,
         kAntiEdit: @NO,
         kAntiSelfDestruct: @NO,
         kHideStories: @NO,
@@ -1929,12 +1942,16 @@ static void hook() {
         kDisableEmojiInteractionStatus: @NO,
         kDisableEmojiAcknowledgementStatus: @NO,
         kConfirmCalls: @YES,
+        kKeepMtProtoKit: @YES,
+        kLeadUpdateCheck: @YES,
+        kSettingsSync: @YES,
         kHideTTLLabel: @NO,
         kVisualStarsEnabled: @NO,
         kVisualStarsAmount: @0,
         kGhostPeerRecords: @[],
         kGhostPeerKeys: @[]
     }];
+    LeadSettingsSyncStart();
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         %init(

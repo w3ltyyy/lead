@@ -1,4 +1,48 @@
 extension Api {
+    indirect enum PageCaption: TypeConstructorDescription {
+        class Cons_pageCaption: TypeConstructorDescription {
+            var text: Api.RichText
+            var credit: Api.RichText
+            init(text: Api.RichText, credit: Api.RichText) {
+                self.text = text
+                self.credit = credit
+            }
+        }
+        case pageCaption(Cons_pageCaption)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .pageCaption(let _data):
+                if boxed {
+                    buffer.appendInt32(1869903447)
+                }
+                _data.text.serialize(buffer, true)
+                _data.credit.serialize(buffer, true)
+                break
+            }
+        }
+
+        static func parse_pageCaption(_ reader: BufferReader) -> PageCaption? {
+            var _1: Api.RichText?
+            if let signature = reader.readInt32() {
+                _1 = Api.parse(reader, signature: signature) as? Api.RichText
+            }
+            var _2: Api.RichText?
+            if let signature = reader.readInt32() {
+                _2 = Api.parse(reader, signature: signature) as? Api.RichText
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            if _c1 && _c2 {
+                return Api.PageCaption.pageCaption(Cons_pageCaption(text: _1!, credit: _2!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
     indirect enum PageListItem: TypeConstructorDescription {
         class Cons_pageListItemBlocks: TypeConstructorDescription {
             var flags: Int32
@@ -1124,7 +1168,9 @@ extension Api {
             var phoneCountry: String?
             var nameChangeDate: Int32?
             var photoChangeDate: Int32?
-            init(flags: Int32, geoDistance: Int32?, requestChatTitle: String?, requestChatDate: Int32?, businessBotId: Int64?, businessBotManageUrl: String?, chargePaidMessageStars: Int64?, registrationMonth: String?, phoneCountry: String?, nameChangeDate: Int32?, photoChangeDate: Int32?) {
+            var botInviterId: Int64?
+            var botOwnerId: Int64?
+            init(flags: Int32, geoDistance: Int32?, requestChatTitle: String?, requestChatDate: Int32?, businessBotId: Int64?, businessBotManageUrl: String?, chargePaidMessageStars: Int64?, registrationMonth: String?, phoneCountry: String?, nameChangeDate: Int32?, photoChangeDate: Int32?, botInviterId: Int64?, botOwnerId: Int64?) {
                 self.flags = flags
                 self.geoDistance = geoDistance
                 self.requestChatTitle = requestChatTitle
@@ -1136,15 +1182,56 @@ extension Api {
                 self.phoneCountry = phoneCountry
                 self.nameChangeDate = nameChangeDate
                 self.photoChangeDate = photoChangeDate
+                self.botInviterId = botInviterId
+                self.botOwnerId = botOwnerId
             }
+            // Set when parsed from an older layer: serialize writes that layout back.
+            var legacyConstructor: Int32 = 0
         }
         case peerSettings(Cons_peerSettings)
 
         func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
             switch self {
             case .peerSettings(let _data):
+                if _data.legacyConstructor == -193510921 {
+                    if boxed {
+                        buffer.appendInt32(-193510921)
+                    }
+                    serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 6) != 0 {
+                        serializeInt32(_data.geoDistance!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 9) != 0 {
+                        serializeString(_data.requestChatTitle!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 9) != 0 {
+                        serializeInt32(_data.requestChatDate!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 13) != 0 {
+                        serializeInt64(_data.businessBotId!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 13) != 0 {
+                        serializeString(_data.businessBotManageUrl!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 14) != 0 {
+                        serializeInt64(_data.chargePaidMessageStars!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 15) != 0 {
+                        serializeString(_data.registrationMonth!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 16) != 0 {
+                        serializeString(_data.phoneCountry!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 17) != 0 {
+                        serializeInt32(_data.nameChangeDate!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 18) != 0 {
+                        serializeInt32(_data.photoChangeDate!, buffer: buffer, boxed: false)
+                    }
+                    break
+                }
                 if boxed {
-                    buffer.appendInt32(-193510921)
+                    buffer.appendInt32(608290891)
                 }
                 serializeInt32(_data.flags, buffer: buffer, boxed: false)
                 if Int(_data.flags) & Int(1 << 6) != 0 {
@@ -1177,11 +1264,88 @@ extension Api {
                 if Int(_data.flags) & Int(1 << 18) != 0 {
                     serializeInt32(_data.photoChangeDate!, buffer: buffer, boxed: false)
                 }
+                if Int(_data.flags) & Int(1 << 19) != 0 {
+                    serializeInt64(_data.botInviterId!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 20) != 0 {
+                    serializeInt64(_data.botOwnerId!, buffer: buffer, boxed: false)
+                }
                 break
             }
         }
 
         static func parse_peerSettings(_ reader: BufferReader) -> PeerSettings? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int32?
+            if Int(_1 ?? 0) & Int(1 << 6) != 0 {
+                _2 = reader.readInt32()
+            }
+            var _3: String?
+            if Int(_1 ?? 0) & Int(1 << 9) != 0 {
+                _3 = parseString(reader)
+            }
+            var _4: Int32?
+            if Int(_1 ?? 0) & Int(1 << 9) != 0 {
+                _4 = reader.readInt32()
+            }
+            var _5: Int64?
+            if Int(_1 ?? 0) & Int(1 << 13) != 0 {
+                _5 = reader.readInt64()
+            }
+            var _6: String?
+            if Int(_1 ?? 0) & Int(1 << 13) != 0 {
+                _6 = parseString(reader)
+            }
+            var _7: Int64?
+            if Int(_1 ?? 0) & Int(1 << 14) != 0 {
+                _7 = reader.readInt64()
+            }
+            var _8: String?
+            if Int(_1 ?? 0) & Int(1 << 15) != 0 {
+                _8 = parseString(reader)
+            }
+            var _9: String?
+            if Int(_1 ?? 0) & Int(1 << 16) != 0 {
+                _9 = parseString(reader)
+            }
+            var _10: Int32?
+            if Int(_1 ?? 0) & Int(1 << 17) != 0 {
+                _10 = reader.readInt32()
+            }
+            var _11: Int32?
+            if Int(_1 ?? 0) & Int(1 << 18) != 0 {
+                _11 = reader.readInt32()
+            }
+            var _12: Int64?
+            if Int(_1 ?? 0) & Int(1 << 19) != 0 {
+                _12 = reader.readInt64()
+            }
+            var _13: Int64?
+            if Int(_1 ?? 0) & Int(1 << 20) != 0 {
+                _13 = reader.readInt64()
+            }
+            let _c1 = _1 != nil
+            let _c2 = (Int(_1 ?? 0) & Int(1 << 6) == 0) || _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 9) == 0) || _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 9) == 0) || _4 != nil
+            let _c5 = (Int(_1 ?? 0) & Int(1 << 13) == 0) || _5 != nil
+            let _c6 = (Int(_1 ?? 0) & Int(1 << 13) == 0) || _6 != nil
+            let _c7 = (Int(_1 ?? 0) & Int(1 << 14) == 0) || _7 != nil
+            let _c8 = (Int(_1 ?? 0) & Int(1 << 15) == 0) || _8 != nil
+            let _c9 = (Int(_1 ?? 0) & Int(1 << 16) == 0) || _9 != nil
+            let _c10 = (Int(_1 ?? 0) & Int(1 << 17) == 0) || _10 != nil
+            let _c11 = (Int(_1 ?? 0) & Int(1 << 18) == 0) || _11 != nil
+            let _c12 = (Int(_1 ?? 0) & Int(1 << 19) == 0) || _12 != nil
+            let _c13 = (Int(_1 ?? 0) & Int(1 << 20) == 0) || _13 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 && _c12 && _c13 {
+                return Api.PeerSettings.peerSettings(Cons_peerSettings(flags: _1!, geoDistance: _2, requestChatTitle: _3, requestChatDate: _4, businessBotId: _5, businessBotManageUrl: _6, chargePaidMessageStars: _7, registrationMonth: _8, phoneCountry: _9, nameChangeDate: _10, photoChangeDate: _11, botInviterId: _12, botOwnerId: _13))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_peerSettings_f47741f7(_ reader: BufferReader) -> PeerSettings? {
             var _1: Int32?
             _1 = reader.readInt32()
             var _2: Int32?
@@ -1236,7 +1400,9 @@ extension Api {
             let _c10 = (Int(_1 ?? 0) & Int(1 << 17) == 0) || _10 != nil
             let _c11 = (Int(_1 ?? 0) & Int(1 << 18) == 0) || _11 != nil
             if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 {
-                return Api.PeerSettings.peerSettings(Cons_peerSettings(flags: _1!, geoDistance: _2, requestChatTitle: _3, requestChatDate: _4, businessBotId: _5, businessBotManageUrl: _6, chargePaidMessageStars: _7, registrationMonth: _8, phoneCountry: _9, nameChangeDate: _10, photoChangeDate: _11))
+                let _result = Cons_peerSettings(flags: _1!, geoDistance: _2, requestChatTitle: _3, requestChatDate: _4, businessBotId: _5, businessBotManageUrl: _6, chargePaidMessageStars: _7, registrationMonth: _8, phoneCountry: _9, nameChangeDate: _10, photoChangeDate: _11, botInviterId: nil, botOwnerId: nil)
+                _result.legacyConstructor = -193510921
+                return Api.PeerSettings.peerSettings(_result)
             }
             else {
                 return nil
@@ -1357,404 +1523,6 @@ extension Api {
             let _c4 = _4 != nil
             if _c1 && _c2 && _c3 && _c4 {
                 return Api.PendingSuggestion.pendingSuggestion(Cons_pendingSuggestion(suggestion: _1!, title: _2!, description: _3!, url: _4!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum PhoneCall: TypeConstructorDescription {
-        class Cons_phoneCall: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var accessHash: Int64
-            var date: Int32
-            var adminId: Int64
-            var participantId: Int64
-            var gAOrB: Buffer
-            var keyFingerprint: Int64
-            var `protocol`: Api.PhoneCallProtocol
-            var connections: [Api.PhoneConnection]
-            var startDate: Int32
-            var customParameters: Api.DataJSON?
-            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, gAOrB: Buffer, keyFingerprint: Int64, `protocol`: Api.PhoneCallProtocol, connections: [Api.PhoneConnection], startDate: Int32, customParameters: Api.DataJSON?) {
-                self.flags = flags
-                self.id = id
-                self.accessHash = accessHash
-                self.date = date
-                self.adminId = adminId
-                self.participantId = participantId
-                self.gAOrB = gAOrB
-                self.keyFingerprint = keyFingerprint
-                self.`protocol` = `protocol`
-                self.connections = connections
-                self.startDate = startDate
-                self.customParameters = customParameters
-            }
-        }
-        class Cons_phoneCallAccepted: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var accessHash: Int64
-            var date: Int32
-            var adminId: Int64
-            var participantId: Int64
-            var gB: Buffer
-            var `protocol`: Api.PhoneCallProtocol
-            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, gB: Buffer, `protocol`: Api.PhoneCallProtocol) {
-                self.flags = flags
-                self.id = id
-                self.accessHash = accessHash
-                self.date = date
-                self.adminId = adminId
-                self.participantId = participantId
-                self.gB = gB
-                self.`protocol` = `protocol`
-            }
-        }
-        class Cons_phoneCallDiscarded: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var reason: Api.PhoneCallDiscardReason?
-            var duration: Int32?
-            init(flags: Int32, id: Int64, reason: Api.PhoneCallDiscardReason?, duration: Int32?) {
-                self.flags = flags
-                self.id = id
-                self.reason = reason
-                self.duration = duration
-            }
-        }
-        class Cons_phoneCallEmpty: TypeConstructorDescription {
-            var id: Int64
-            init(id: Int64) {
-                self.id = id
-            }
-        }
-        class Cons_phoneCallRequested: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var accessHash: Int64
-            var date: Int32
-            var adminId: Int64
-            var participantId: Int64
-            var gAHash: Buffer
-            var `protocol`: Api.PhoneCallProtocol
-            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, gAHash: Buffer, `protocol`: Api.PhoneCallProtocol) {
-                self.flags = flags
-                self.id = id
-                self.accessHash = accessHash
-                self.date = date
-                self.adminId = adminId
-                self.participantId = participantId
-                self.gAHash = gAHash
-                self.`protocol` = `protocol`
-            }
-        }
-        class Cons_phoneCallWaiting: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var accessHash: Int64
-            var date: Int32
-            var adminId: Int64
-            var participantId: Int64
-            var `protocol`: Api.PhoneCallProtocol
-            var receiveDate: Int32?
-            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, `protocol`: Api.PhoneCallProtocol, receiveDate: Int32?) {
-                self.flags = flags
-                self.id = id
-                self.accessHash = accessHash
-                self.date = date
-                self.adminId = adminId
-                self.participantId = participantId
-                self.`protocol` = `protocol`
-                self.receiveDate = receiveDate
-            }
-        }
-        case phoneCall(Cons_phoneCall)
-        case phoneCallAccepted(Cons_phoneCallAccepted)
-        case phoneCallDiscarded(Cons_phoneCallDiscarded)
-        case phoneCallEmpty(Cons_phoneCallEmpty)
-        case phoneCallRequested(Cons_phoneCallRequested)
-        case phoneCallWaiting(Cons_phoneCallWaiting)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .phoneCall(let _data):
-                if boxed {
-                    buffer.appendInt32(810769141)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
-                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
-                serializeBytes(_data.gAOrB, buffer: buffer, boxed: false)
-                serializeInt64(_data.keyFingerprint, buffer: buffer, boxed: false)
-                _data.`protocol`.serialize(buffer, true)
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.connections.count))
-                for item in _data.connections {
-                    item.serialize(buffer, true)
-                }
-                serializeInt32(_data.startDate, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 7) != 0 {
-                    _data.customParameters!.serialize(buffer, true)
-                }
-                break
-            case .phoneCallAccepted(let _data):
-                if boxed {
-                    buffer.appendInt32(912311057)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
-                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
-                serializeBytes(_data.gB, buffer: buffer, boxed: false)
-                _data.`protocol`.serialize(buffer, true)
-                break
-            case .phoneCallDiscarded(let _data):
-                if boxed {
-                    buffer.appendInt32(1355435489)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    _data.reason!.serialize(buffer, true)
-                }
-                if Int(_data.flags) & Int(1 << 1) != 0 {
-                    serializeInt32(_data.duration!, buffer: buffer, boxed: false)
-                }
-                break
-            case .phoneCallEmpty(let _data):
-                if boxed {
-                    buffer.appendInt32(1399245077)
-                }
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                break
-            case .phoneCallRequested(let _data):
-                if boxed {
-                    buffer.appendInt32(347139340)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
-                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
-                serializeBytes(_data.gAHash, buffer: buffer, boxed: false)
-                _data.`protocol`.serialize(buffer, true)
-                break
-            case .phoneCallWaiting(let _data):
-                if boxed {
-                    buffer.appendInt32(-987599081)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
-                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
-                _data.`protocol`.serialize(buffer, true)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    serializeInt32(_data.receiveDate!, buffer: buffer, boxed: false)
-                }
-                break
-            }
-        }
-
-        static func parse_phoneCall(_ reader: BufferReader) -> PhoneCall? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: Int64?
-            _3 = reader.readInt64()
-            var _4: Int32?
-            _4 = reader.readInt32()
-            var _5: Int64?
-            _5 = reader.readInt64()
-            var _6: Int64?
-            _6 = reader.readInt64()
-            var _7: Buffer?
-            _7 = parseBytes(reader)
-            var _8: Int64?
-            _8 = reader.readInt64()
-            var _9: Api.PhoneCallProtocol?
-            if let signature = reader.readInt32() {
-                _9 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
-            }
-            var _10: [Api.PhoneConnection]?
-            if let _ = reader.readInt32() {
-                _10 = Api.parseVector(reader, elementSignature: 0, elementType: Api.PhoneConnection.self)
-            }
-            var _11: Int32?
-            _11 = reader.readInt32()
-            var _12: Api.DataJSON?
-            if Int(_1 ?? 0) & Int(1 << 7) != 0 {
-                if let signature = reader.readInt32() {
-                    _12 = Api.parse(reader, signature: signature) as? Api.DataJSON
-                }
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = _6 != nil
-            let _c7 = _7 != nil
-            let _c8 = _8 != nil
-            let _c9 = _9 != nil
-            let _c10 = _10 != nil
-            let _c11 = _11 != nil
-            let _c12 = (Int(_1 ?? 0) & Int(1 << 7) == 0) || _12 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 && _c12 {
-                return Api.PhoneCall.phoneCall(Cons_phoneCall(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, gAOrB: _7!, keyFingerprint: _8!, protocol: _9!, connections: _10!, startDate: _11!, customParameters: _12))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_phoneCallAccepted(_ reader: BufferReader) -> PhoneCall? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: Int64?
-            _3 = reader.readInt64()
-            var _4: Int32?
-            _4 = reader.readInt32()
-            var _5: Int64?
-            _5 = reader.readInt64()
-            var _6: Int64?
-            _6 = reader.readInt64()
-            var _7: Buffer?
-            _7 = parseBytes(reader)
-            var _8: Api.PhoneCallProtocol?
-            if let signature = reader.readInt32() {
-                _8 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = _6 != nil
-            let _c7 = _7 != nil
-            let _c8 = _8 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 {
-                return Api.PhoneCall.phoneCallAccepted(Cons_phoneCallAccepted(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, gB: _7!, protocol: _8!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_phoneCallDiscarded(_ reader: BufferReader) -> PhoneCall? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: Api.PhoneCallDiscardReason?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                if let signature = reader.readInt32() {
-                    _3 = Api.parse(reader, signature: signature) as? Api.PhoneCallDiscardReason
-                }
-            }
-            var _4: Int32?
-            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
-                _4 = reader.readInt32()
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
-            let _c4 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _4 != nil
-            if _c1 && _c2 && _c3 && _c4 {
-                return Api.PhoneCall.phoneCallDiscarded(Cons_phoneCallDiscarded(flags: _1!, id: _2!, reason: _3, duration: _4))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_phoneCallEmpty(_ reader: BufferReader) -> PhoneCall? {
-            var _1: Int64?
-            _1 = reader.readInt64()
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.PhoneCall.phoneCallEmpty(Cons_phoneCallEmpty(id: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_phoneCallRequested(_ reader: BufferReader) -> PhoneCall? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: Int64?
-            _3 = reader.readInt64()
-            var _4: Int32?
-            _4 = reader.readInt32()
-            var _5: Int64?
-            _5 = reader.readInt64()
-            var _6: Int64?
-            _6 = reader.readInt64()
-            var _7: Buffer?
-            _7 = parseBytes(reader)
-            var _8: Api.PhoneCallProtocol?
-            if let signature = reader.readInt32() {
-                _8 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = _6 != nil
-            let _c7 = _7 != nil
-            let _c8 = _8 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 {
-                return Api.PhoneCall.phoneCallRequested(Cons_phoneCallRequested(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, gAHash: _7!, protocol: _8!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_phoneCallWaiting(_ reader: BufferReader) -> PhoneCall? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: Int64?
-            _3 = reader.readInt64()
-            var _4: Int32?
-            _4 = reader.readInt32()
-            var _5: Int64?
-            _5 = reader.readInt64()
-            var _6: Int64?
-            _6 = reader.readInt64()
-            var _7: Api.PhoneCallProtocol?
-            if let signature = reader.readInt32() {
-                _7 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
-            }
-            var _8: Int32?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                _8 = reader.readInt32()
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = _6 != nil
-            let _c7 = _7 != nil
-            let _c8 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _8 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 {
-                return Api.PhoneCall.phoneCallWaiting(Cons_phoneCallWaiting(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, protocol: _7!, receiveDate: _8))
             }
             else {
                 return nil

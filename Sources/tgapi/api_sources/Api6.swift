@@ -1,4 +1,106 @@
 extension Api {
+    enum EncryptedMessage: TypeConstructorDescription {
+        class Cons_encryptedMessage: TypeConstructorDescription {
+            var randomId: Int64
+            var chatId: Int32
+            var date: Int32
+            var bytes: Buffer
+            var file: Api.EncryptedFile
+            init(randomId: Int64, chatId: Int32, date: Int32, bytes: Buffer, file: Api.EncryptedFile) {
+                self.randomId = randomId
+                self.chatId = chatId
+                self.date = date
+                self.bytes = bytes
+                self.file = file
+            }
+        }
+        class Cons_encryptedMessageService: TypeConstructorDescription {
+            var randomId: Int64
+            var chatId: Int32
+            var date: Int32
+            var bytes: Buffer
+            init(randomId: Int64, chatId: Int32, date: Int32, bytes: Buffer) {
+                self.randomId = randomId
+                self.chatId = chatId
+                self.date = date
+                self.bytes = bytes
+            }
+        }
+        case encryptedMessage(Cons_encryptedMessage)
+        case encryptedMessageService(Cons_encryptedMessageService)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .encryptedMessage(let _data):
+                if boxed {
+                    buffer.appendInt32(-317144808)
+                }
+                serializeInt64(_data.randomId, buffer: buffer, boxed: false)
+                serializeInt32(_data.chatId, buffer: buffer, boxed: false)
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                serializeBytes(_data.bytes, buffer: buffer, boxed: false)
+                _data.file.serialize(buffer, true)
+                break
+            case .encryptedMessageService(let _data):
+                if boxed {
+                    buffer.appendInt32(594758406)
+                }
+                serializeInt64(_data.randomId, buffer: buffer, boxed: false)
+                serializeInt32(_data.chatId, buffer: buffer, boxed: false)
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                serializeBytes(_data.bytes, buffer: buffer, boxed: false)
+                break
+            }
+        }
+
+        static func parse_encryptedMessage(_ reader: BufferReader) -> EncryptedMessage? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            var _2: Int32?
+            _2 = reader.readInt32()
+            var _3: Int32?
+            _3 = reader.readInt32()
+            var _4: Buffer?
+            _4 = parseBytes(reader)
+            var _5: Api.EncryptedFile?
+            if let signature = reader.readInt32() {
+                _5 = Api.parse(reader, signature: signature) as? Api.EncryptedFile
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 {
+                return Api.EncryptedMessage.encryptedMessage(Cons_encryptedMessage(randomId: _1!, chatId: _2!, date: _3!, bytes: _4!, file: _5!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_encryptedMessageService(_ reader: BufferReader) -> EncryptedMessage? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            var _2: Int32?
+            _2 = reader.readInt32()
+            var _3: Int32?
+            _3 = reader.readInt32()
+            var _4: Buffer?
+            _4 = parseBytes(reader)
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            if _c1 && _c2 && _c3 && _c4 {
+                return Api.EncryptedMessage.encryptedMessageService(Cons_encryptedMessageService(randomId: _1!, chatId: _2!, date: _3!, bytes: _4!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
     indirect enum EphemeralMessage: TypeConstructorDescription {
         class Cons_ephemeralMessage: TypeConstructorDescription {
             var flags: Int32
@@ -426,6 +528,54 @@ extension Api {
             let _c4 = _4 != nil
             if _c1 && _c2 && _c3 && _c4 {
                 return Api.FactCheck.factCheck(Cons_factCheck(flags: _1!, country: _2, text: _3, hash: _4!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
+    enum FeedPosition: TypeConstructorDescription {
+        class Cons_feedPosition: TypeConstructorDescription {
+            var date: Int32
+            var peer: Api.Peer
+            var id: Int32
+            init(date: Int32, peer: Api.Peer, id: Int32) {
+                self.date = date
+                self.peer = peer
+                self.id = id
+            }
+        }
+        case feedPosition(Cons_feedPosition)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .feedPosition(let _data):
+                if boxed {
+                    buffer.appendInt32(1348066419)
+                }
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                _data.peer.serialize(buffer, true)
+                serializeInt32(_data.id, buffer: buffer, boxed: false)
+                break
+            }
+        }
+
+        static func parse_feedPosition(_ reader: BufferReader) -> FeedPosition? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Api.Peer?
+            if let signature = reader.readInt32() {
+                _2 = Api.parse(reader, signature: signature) as? Api.Peer
+            }
+            var _3: Int32?
+            _3 = reader.readInt32()
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            if _c1 && _c2 && _c3 {
+                return Api.FeedPosition.feedPosition(Cons_feedPosition(date: _1!, peer: _2!, id: _3!))
             }
             else {
                 return nil

@@ -3,7 +3,8 @@
 #import <objc/message.h>
 
 // Entries come from TLParser.messageLogEntries (Swift): dictionaries with
-// kind ("deleted"/"edited"), peer ("u…"/"g…"/"c…"), id, text, old, date, name, username.
+// kind ("deleted"/"edited"), peer ("u…"/"g…"/"c…"), chat ("private"/"group"/"channel",
+// newer entries), id, text, old, date, name, username.
 NSArray<NSDictionary *> *LeadMessageLogEntries(void) {
   Class parser = NSClassFromString(@"TLParser");
   SEL selector = NSSelectorFromString(@"messageLogEntries");
@@ -12,8 +13,41 @@ NSArray<NSDictionary *> *LeadMessageLogEntries(void) {
   return [entries isKindOfClass:[NSArray class]] ? entries : @[];
 }
 
-@interface LeadMessageLogViewController ()
+// What a log entry's chat can be. Older entries have no "chat": a supergroup or
+// channel Lead hasn't told apart counts as both, an entry with no chat as neither.
+static NSArray<NSString *> *LeadLogChatKinds(NSDictionary *entry, NSMutableDictionary *cache) {
+  NSString *chat = entry[@"chat"];
+  if ([chat isKindOfClass:[NSString class]] && chat.length) return @[ chat ];
+  NSString *peer = entry[@"peer"];
+  if (![peer isKindOfClass:[NSString class]] || peer.length < 2) return @[];
+  if ([peer hasPrefix:@"u"]) return @[ @"private" ];
+  if ([peer hasPrefix:@"g"]) return @[ @"group" ];
+  if (![peer hasPrefix:@"c"]) return @[];
+  id known = cache[peer];
+  if (!known) {
+    Class parser = NSClassFromString(@"TLParser");
+    SEL selector = NSSelectorFromString(@"chatKindForPeer:");
+    NSString *kind = [parser respondsToSelector:selector] ? ((NSString * (*)(id, SEL, NSString *))objc_msgSend)(parser, selector, peer) : nil;
+    known = [kind isKindOfClass:[NSString class]] ? kind : [NSNull null];
+    cache[peer] = known;
+  }
+  return known == [NSNull null] ? @[ @"group", @"channel" ] : @[ known ];
+}
+
+static BOOL LeadLogMatches(NSDictionary *entry, NSString *query) {
+  for (NSString *field in @[ @"name", @"username", @"text", @"old" ]) {
+    NSString *value = entry[field];
+    if ([value isKindOfClass:[NSString class]] && [value rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound)
+      return YES;
+  }
+  return NO;
+}
+
+@interface LeadMessageLogViewController () <UISearchResultsUpdating>
 @property (nonatomic, strong) UISegmentedControl *segments;
+@property (nonatomic, strong) UISegmentedControl *chatFilter; // all / private / groups / channels
+@property (nonatomic, strong) UIView *header;
+@property (nonatomic, strong) UISearchController *search;
 @property (nonatomic, strong) NSArray<NSDictionary *> *entries;
 @property (nonatomic, strong) UIView *emptyView;
 @property (nonatomic, strong) UILabel *emptyTitle;
@@ -37,15 +71,31 @@ NSArray<NSDictionary *> *LeadMessageLogEntries(void) {
   self.segments = [[UISegmentedControl alloc] initWithItems:@[ LeadL(@"UI_LOG_DELETED"), LeadL(@"UI_LOG_EDITED"), LeadL(@"UI_LOG_PROFILES") ]];
   self.segments.selectedSegmentIndex = 0;
   [self.segments addTarget:self action:@selector(segmentChanged) forControlEvents:UIControlEventValueChanged];
-  UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 52)];
-  self.segments.translatesAutoresizingMaskIntoConstraints = NO;
-  [header addSubview:self.segments];
+  self.chatFilter = [[UISegmentedControl alloc] initWithItems:@[ LeadL(@"UI_SCOPE_ALL"), LeadL(@"UI_SCOPE_PRIVATE_SHORT"),
+                                                                 LeadL(@"UI_SCOPE_GROUPS_SHORT"), LeadL(@"UI_SCOPE_CHANNELS_SHORT") ]];
+  self.chatFilter.selectedSegmentIndex = 0;
+  [self.chatFilter addTarget:self action:@selector(segmentChanged) forControlEvents:UIControlEventValueChanged];
+  UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[ self.segments, self.chatFilter ]];
+  controls.axis = UILayoutConstraintAxisVertical;
+  controls.spacing = 8;
+  UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 92)];
+  controls.translatesAutoresizingMaskIntoConstraints = NO;
+  [header addSubview:controls];
   [NSLayoutConstraint activateConstraints:@[
-    [self.segments.leadingAnchor constraintEqualToAnchor:header.layoutMarginsGuide.leadingAnchor],
-    [self.segments.trailingAnchor constraintEqualToAnchor:header.layoutMarginsGuide.trailingAnchor],
-    [self.segments.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+    [controls.leadingAnchor constraintEqualToAnchor:header.layoutMarginsGuide.leadingAnchor],
+    [controls.trailingAnchor constraintEqualToAnchor:header.layoutMarginsGuide.trailingAnchor],
+    [controls.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
   ]];
+  self.header = header;
   self.tableView.tableHeaderView = header;
+
+  self.search = [[UISearchController alloc] initWithSearchResultsController:nil];
+  self.search.searchResultsUpdater = self;
+  self.search.obscuresBackgroundDuringPresentation = NO;
+  self.search.searchBar.placeholder = LeadL(@"UI_SEARCH");
+  self.navigationItem.searchController = self.search;
+  self.navigationItem.hidesSearchBarWhenScrolling = NO;
+  self.definesPresentationContext = YES;
 
   self.navigationItem.rightBarButtonItem =
       [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"trash"] style:UIBarButtonItemStylePlain target:self action:@selector(clearTapped)];
@@ -63,17 +113,47 @@ NSArray<NSDictionary *> *LeadMessageLogEntries(void) {
   return @[ @"deleted", @"edited", @"profile" ][MAX(0, MIN(2, self.segments.selectedSegmentIndex))];
 }
 
+- (NSString *)currentChatKind {
+  // Profile changes are about people, so the chat filter doesn't apply there.
+  if ([self.currentKind isEqualToString:@"profile"]) return nil;
+  NSInteger index = self.chatFilter.selectedSegmentIndex;
+  return index <= 0 ? nil : @[ @"private", @"group", @"channel" ][MIN(2, index - 1)];
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
+  [self reload];
+}
+
 - (void)reload {
   NSString *kind = self.currentKind;
+  NSString *chatKind = self.currentChatKind;
+  NSString *query = [self.search.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+  NSMutableDictionary *kindCache = [NSMutableDictionary dictionary];
   NSMutableArray *filtered = [NSMutableArray array];
   for (NSDictionary *entry in LeadMessageLogEntries()) {
-    if ([entry isKindOfClass:[NSDictionary class]] && [entry[@"kind"] isEqualToString:kind]) [filtered addObject:entry];
+    if (![entry isKindOfClass:[NSDictionary class]]) continue;
+    BOOL sameKind = [entry[@"kind"] isEqualToString:kind] || ([kind isEqualToString:@"deleted"] && [entry[@"kind"] isEqualToString:@"cleared"]);
+    if (!sameKind) continue;
+    if (chatKind && ![LeadLogChatKinds(entry, kindCache) containsObject:chatKind]) continue;
+    if (query.length && !LeadLogMatches(entry, query)) continue;
+    [filtered addObject:entry];
   }
   self.entries = filtered;
+
+  BOOL showChatFilter = ![kind isEqualToString:@"profile"];
+  if (self.chatFilter.hidden == showChatFilter) {
+    self.chatFilter.hidden = !showChatFilter;
+    CGRect frame = self.header.frame;
+    frame.size.height = showChatFilter ? 92 : 52;
+    self.header.frame = frame;
+    self.tableView.tableHeaderView = self.header;
+  }
+
+  BOOL narrowed = chatKind || query.length;
   NSArray *emptyKeys = @[ @"UI_LOG_EMPTY_DELETED", @"UI_LOG_EMPTY_EDITED", @"UI_LOG_EMPTY_PROFILES" ];
   NSString *emptyKey = emptyKeys[MAX(0, MIN(2, self.segments.selectedSegmentIndex))];
-  self.emptyTitle.text = LeadL(emptyKey);
-  self.emptyHint.text = LeadL([kind isEqualToString:@"profile"] ? @"UI_LOG_EMPTY_PROFILES_HINT" : @"UI_LOG_EMPTY_HINT");
+  self.emptyTitle.text = LeadL(narrowed ? @"UI_SEARCH_EMPTY" : emptyKey);
+  self.emptyHint.text = narrowed ? @"" : LeadL([kind isEqualToString:@"profile"] ? @"UI_LOG_EMPTY_PROFILES_HINT" : @"UI_LOG_EMPTY_HINT");
   self.tableView.backgroundView = filtered.count ? nil : self.emptyView;
   self.navigationItem.rightBarButtonItem.enabled = LeadMessageLogEntries().count > 0;
   [self.tableView reloadData];
@@ -142,12 +222,7 @@ static NSString *LeadLogText(id value) {
 }
 
 - (NSString *)titleForEntry:(NSDictionary *)entry {
-  NSString *name = entry[@"name"];
-  if ([name isKindOfClass:[NSString class]] && name.length) return name;
-  NSString *username = entry[@"username"];
-  if ([username isKindOfClass:[NSString class]] && username.length) return [@"@" stringByAppendingString:username];
-  NSString *peer = entry[@"peer"];
-  return [peer isKindOfClass:[NSString class]] && peer.length > 1 ? [NSString stringWithFormat:@"ID %@", [peer substringFromIndex:1]] : @"Telegram";
+  return LeadTitleForLogEntry(entry);
 }
 
 - (NSString *)timeForEntry:(NSDictionary *)entry {
@@ -169,6 +244,12 @@ static NSString *LeadLogText(id value) {
     return [[NSAttributedString alloc] initWithString:LeadProfileChangeText(entry) attributes:@{
       NSFontAttributeName : font,
       NSForegroundColorAttributeName : UIColor.secondaryLabelColor,
+    }];
+  }
+  if ([entry[@"kind"] isEqualToString:@"cleared"]) {
+    return [[NSAttributedString alloc] initWithString:LeadClearedText(entry) attributes:@{
+      NSFontAttributeName : LeadFont(14, UIFontWeightSemibold),
+      NSForegroundColorAttributeName : UIColor.systemRedColor,
     }];
   }
   NSString *text = LeadLogText(entry[@"text"]);
@@ -218,7 +299,8 @@ static NSString *LeadLogText(id value) {
     [cell.tile setText:[[title substringWithRange:first] uppercaseString]];
   } else {
     // Chat never seen by name: show what kind of event it is instead of a stray letter.
-    [cell.tile setSymbol:[entry[@"kind"] isEqualToString:@"edited"] ? @"pencil" : ([entry[@"kind"] isEqualToString:@"profile"] ? @"person" : @"trash")];
+    NSString *kind = entry[@"kind"];
+    [cell.tile setSymbol:[kind isEqualToString:@"edited"] ? @"pencil" : [kind isEqualToString:@"profile"] ? @"person" : [kind isEqualToString:@"cleared"] ? LeadClearedSymbol() : @"trash"];
   }
   cell.subtitleLabel.attributedText = [self detailForEntry:entry];
   cell.subtitleLabel.numberOfLines = 6;
@@ -243,9 +325,17 @@ NSString *LeadURLForLogEntry(NSDictionary *entry) {
     return username.length ? [NSString stringWithFormat:@"tg://resolve?domain=%@&post=%lld", username, messageId]
                            : [NSString stringWithFormat:@"tg://privatepost?channel=%@&post=%lld", rawId, messageId];
   }
+  // Private chats and basic groups open on the chat itself, not the profile: with a
+  // username at the message, without one through lead://chat (LeadOpenTelegramURL).
   if ([peer hasPrefix:@"u"]) {
-    return username.length ? [NSString stringWithFormat:@"tg://resolve?domain=%@", username]
-                           : [NSString stringWithFormat:@"tg://user?id=%@", rawId];
+    if (username.length) {
+      return messageId > 0 ? [NSString stringWithFormat:@"tg://resolve?domain=%@&post=%lld", username, messageId]
+                           : [NSString stringWithFormat:@"tg://resolve?domain=%@", username];
+    }
+    return [NSString stringWithFormat:@"lead://chat?user=%@", rawId];
+  }
+  if ([peer hasPrefix:@"g"]) {
+    return [NSString stringWithFormat:@"lead://chat?group=%@", rawId];
   }
   return nil;
 }
@@ -283,9 +373,22 @@ NSString *LeadURLForLogEntry(NSDictionary *entry) {
         [weakSelf openEntry:entry];
       }]];
     }
+    NSString *channelId = LeadAntiRevokeExclusionKey(entry[@"peer"]);
+    if (channelId) {
+      BOOL excluded = LeadIsAntiRevokeExcluded(channelId);
+      UIAction *toggle = [UIAction actionWithTitle:LeadL(excluded ? @"UI_LOG_INCLUDE_CHAT" : @"UI_LOG_EXCLUDE_CHAT")
+                                             image:[UIImage systemImageNamed:excluded ? @"trash.slash" : @"trash"]
+                                        identifier:nil
+                                           handler:^(__unused UIAction *action) {
+        LeadSetAntiRevokeExcluded(channelId, !excluded, [weakSelf titleForEntry:entry]);
+        [LeadToast showText:LeadL(excluded ? @"UI_LOG_INCLUDED" : @"UI_LOG_EXCLUDED") symbol:@"checkmark" inView:weakSelf.view];
+      }];
+      [actions addObject:toggle];
+    }
     return [UIMenu menuWithTitle:@"" children:actions];
   }];
 }
+
 
 - (void)clearTapped {
   UIAlertController *alert = [UIAlertController alertControllerWithTitle:LeadL(@"UI_LOG_CLEAR_CONFIRM") message:nil preferredStyle:UIAlertControllerStyleAlert];
@@ -305,6 +408,15 @@ NSString *LeadURLForLogEntry(NSDictionary *entry) {
 
 // "Anna · deleted a message" at the top of Telegram when Anti-Revoke catches a
 // deletion. Deletions arriving together (a cleared chat) collapse into one banner.
+// "Cleared the whole chat · 120 messages" (TLParser's cleared-history entries).
+NSString *LeadClearedText(NSDictionary *entry) {
+  return [NSString stringWithFormat:LeadL(@"UI_LOG_CLEARED"), (long)[entry[@"count"] integerValue]];
+}
+
+NSString *LeadClearedSymbol(void) {
+  return [UIImage systemImageNamed:@"eraser"] ? @"eraser" : @"trash.slash";
+}
+
 @implementation LeadDeletionBanner {
   NSMutableArray<NSDictionary *> *_pending;
   UIView *_current;
@@ -338,123 +450,49 @@ NSString *LeadURLForLogEntry(NSDictionary *entry) {
   NSArray *entries = [_pending copy];
   [_pending removeAllObjects];
   if (entries.count == 0) return;
-  UIWindow *window = LeadMainWindow();
-  if (!window) return;
+  // A cleared history gets its own banner: it says more than "N messages deleted".
+  for (NSDictionary *entry in entries) {
+    if (![entry[@"kind"] isEqual:@"cleared"]) continue;
+    [self showTitle:LeadBannerName(entry) detail:LeadClearedText(entry) symbol:LeadClearedSymbol() tint:UIColor.systemOrangeColor entry:entry];
+    return;
+  }
   NSDictionary *first = entries.firstObject;
-  NSString *name = [first[@"name"] isKindOfClass:[NSString class]] && [first[@"name"] length] ? first[@"name"] : LeadL(@"UI_BANNER_FALLBACK");
   NSString *text = LeadLogText(first[@"text"]);
   NSString *detail = entries.count > 1 ? [NSString stringWithFormat:LeadL(@"UI_BANNER_MANY"), (long)entries.count]
                                        : (text.length ? [NSString stringWithFormat:@"%@: %@", LeadL(@"UI_BANNER_ONE"), text] : LeadL(@"UI_BANNER_ONE"));
-  [self showTitle:name detail:detail entry:entries.count == 1 ? first : nil inWindow:window];
+  [self showTitle:LeadBannerName(first) detail:detail symbol:@"trash.fill" tint:UIColor.systemRedColor entry:entries.count == 1 ? first : nil];
 }
 
-- (void)showTitle:(NSString *)title detail:(NSString *)detail entry:(NSDictionary *)entry inWindow:(UIWindow *)window {
-  [_current removeFromSuperview];
-  UIVisualEffectView *card = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterial]];
-  card.layer.cornerRadius = 22;
-  card.layer.cornerCurve = kCACornerCurveContinuous;
-  card.clipsToBounds = YES;
-  card.translatesAutoresizingMaskIntoConstraints = NO;
-
-  LeadIconTile *tile = [LeadIconTile new];
-  tile.side = 34;
-  [tile setSymbol:@"trash"];
-  [tile setActive:YES animated:NO];
-  tile.translatesAutoresizingMaskIntoConstraints = NO;
-  UILabel *titleLabel = [UILabel new];
-  titleLabel.text = title;
-  titleLabel.font = LeadFont(15, UIFontWeightSemibold);
-  UILabel *detailLabel = [UILabel new];
-  detailLabel.text = detail;
-  detailLabel.font = LeadFont(14, UIFontWeightRegular);
-  detailLabel.textColor = UIColor.secondaryLabelColor;
-  detailLabel.numberOfLines = 2;
-  UIStackView *texts = [[UIStackView alloc] initWithArrangedSubviews:@[ titleLabel, detailLabel ]];
-  texts.axis = UILayoutConstraintAxisVertical;
-  texts.spacing = 1;
-  UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[ tile, texts ]];
-  row.spacing = 12;
-  row.alignment = UIStackViewAlignmentCenter;
-  row.translatesAutoresizingMaskIntoConstraints = NO;
-  [card.contentView addSubview:row];
-  [window addSubview:card];
-  _current = card;
-  [NSLayoutConstraint activateConstraints:@[
-    [tile.widthAnchor constraintEqualToConstant:34],
-    [tile.heightAnchor constraintEqualToConstant:34],
-    [row.leadingAnchor constraintEqualToAnchor:card.contentView.leadingAnchor constant:12],
-    [row.trailingAnchor constraintEqualToAnchor:card.contentView.trailingAnchor constant:-16],
-    [row.topAnchor constraintEqualToAnchor:card.contentView.topAnchor constant:11],
-    [row.bottomAnchor constraintEqualToAnchor:card.contentView.bottomAnchor constant:-11],
-    [card.topAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.topAnchor constant:6],
-    [card.leadingAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.leadingAnchor constant:12],
-    [card.trailingAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.trailingAnchor constant:-12],
-  ]];
-  [window layoutIfNeeded];
-
-  if (entry && LeadURLForLogEntry(entry)) {
-    objc_setAssociatedObject(card, @selector(tapped:), entry, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [card addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)]];
-  }
-  UISwipeGestureRecognizer *swipe = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swiped:)];
-  swipe.direction = UISwipeGestureRecognizerDirectionUp;
-  [card addGestureRecognizer:swipe];
-  [card addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(pressed:)]];
-
-  LeadImpactHaptic(UIImpactFeedbackStyleLight);
-  card.alpha = 0;
-  card.transform = CGAffineTransformMakeTranslation(0, -60);
-  LeadSpring(0.55, 0.78, ^{
-    card.alpha = 1;
-    card.transform = CGAffineTransformIdentity;
-  }, nil);
-  __weak UIView *weakCard = card;
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-    [self dismiss:weakCard];
-  });
+static NSString *LeadBannerName(NSDictionary *entry) {
+  NSString *name = entry[@"name"];
+  return [name isKindOfClass:[NSString class]] && name.length ? name : LeadL(@"UI_BANNER_FALLBACK");
 }
 
-- (void)dismiss:(UIView *)card {
-  if (!card.superview) return;
-  [UIView animateWithDuration:0.25 animations:^{
-    card.alpha = 0;
-    card.transform = CGAffineTransformMakeTranslation(0, -40);
-  } completion:^(__unused BOOL finished) {
-    [card removeFromSuperview];
-  }];
-}
-
-- (void)swiped:(UISwipeGestureRecognizer *)gesture {
-  [self dismiss:gesture.view];
+- (void)showTitle:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol tint:(UIColor *)tint entry:(NSDictionary *)entry {
+  NSString *url = entry ? LeadURLForLogEntry(entry) : nil;
+  [LeadBanner showTitle:title detail:detail symbol:symbol tint:tint duration:3.5 window:LeadMainWindow()
+                  onTap:url ? ^{ LeadOpenTelegramURL(url); } : nil
+            onLongPress:^(UIView *banner) { [self offerToTurnOffFrom:banner]; }];
 }
 
 // Long press: offer to turn the banner off without going through the menu.
-- (void)pressed:(UILongPressGestureRecognizer *)gesture {
-  if (gesture.state != UIGestureRecognizerStateBegan) return;
-  UIView *card = gesture.view;
-  UIViewController *host = card.window.rootViewController;
-  while (host.presentedViewController) host = host.presentedViewController;
+- (void)offerToTurnOffFrom:(UIView *)banner {
+  UIViewController *host = LeadTopPresenter();
   if (!host) return;
-  LeadImpactHaptic(UIImpactFeedbackStyleMedium);
   UIAlertController *alert = [UIAlertController alertControllerWithTitle:LeadL(@"UI_BANNER_DISABLE_TITLE")
                                                                  message:LeadL(@"UI_BANNER_DISABLE_MESSAGE")
                                                           preferredStyle:UIAlertControllerStyleActionSheet];
   [alert addAction:[UIAlertAction actionWithTitle:LeadL(@"UI_BANNER_DISABLE_ACTION") style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
     LeadSetBool(kDeletionBanner, NO);
-    [self dismiss:card];
     [LeadToast showText:LeadL(@"UI_BANNER_DISABLED") symbol:@"bell.slash" inView:host.view];
   }]];
-  [alert addAction:[UIAlertAction actionWithTitle:LeadL(@"CANCEL") style:UIAlertActionStyleCancel handler:nil]];
-  alert.popoverPresentationController.sourceView = card;
-  alert.popoverPresentationController.sourceRect = card.bounds;
+  [alert addAction:[UIAlertAction actionWithTitle:LeadL(@"CANCEL") style:UIAlertActionStyleCancel handler:^(__unused UIAlertAction *action) {
+    [LeadBanner dismiss];
+  }]];
+  // The banner lives in its own window; anchor the iPad popover in the presenter's.
+  alert.popoverPresentationController.sourceView = host.view;
+  alert.popoverPresentationController.sourceRect = [banner convertRect:banner.bounds toCoordinateSpace:host.view];
   [host presentViewController:alert animated:YES completion:nil];
-}
-
-- (void)tapped:(UITapGestureRecognizer *)gesture {
-  NSDictionary *entry = objc_getAssociatedObject(gesture.view, @selector(tapped:));
-  [self dismiss:gesture.view];
-  NSString *url = LeadURLForLogEntry(entry);
-  if (url) LeadOpenTelegramURL(url);
 }
 
 @end

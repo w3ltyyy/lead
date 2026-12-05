@@ -79,7 +79,18 @@ UIViewController *LeadTopPresenter(void);
 @property (nonatomic, copy) void (^onAction)(void);
 @end
 
-// Short-lived capsule message at the top of a view.
+// Notice at the top of the screen, in the style of the Dynamic Island: a black capsule
+// that grows out of the Island (or drops in on phones without one). Another notice while
+// one is shown morphs it instead of stacking. tint nil: white icon. onLongPress gets the
+// banner view, to anchor a sheet. Swipe up to dismiss.
+@interface LeadBanner : NSObject
++ (void)showTitle:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol tint:(UIColor *)tint
+         duration:(NSTimeInterval)duration window:(UIWindow *)window
+            onTap:(void (^)(void))onTap onLongPress:(void (^)(UIView *banner))onLongPress;
++ (void)dismiss;
+@end
+
+// Short-lived one-line notice at the top (a compact LeadBanner).
 @interface LeadToast : NSObject
 + (void)showText:(NSString *)text symbol:(NSString *)symbol inView:(UIView *)view;
 @end

@@ -133,13 +133,13 @@ Install the `.deb` from the [channel](https://t.me/leadgramm) with your package 
 
 | | App | Status |
 |:-:|---|---|
-| ✅ | **Telegram 13.2** | Everything works |
-| ✅ | **Turrit 1.5.8** | Everything works |
-| ✅ | **Swiftgram 13.1.2** | Everything works |
-| ⚠️ | **Nagram 13.1.1** | Same API as the others, not fully tested yet |
+| ✅ | **Telegram 13.5** | Everything works |
+| ✅ | **Swiftgram 13.5** | Everything works |
+| ✅ | **Turrit 1.6.2** | Everything works |
+| ⚠️ | **Nagram 13.2.1** | Same API as the others, not fully tested yet |
 
 > [!WARNING]
-> With the **Rust MTProto** engine enabled in Telegram's Debug menu, network features can't work. Lead shows a warning in its menu when that happens.
+> Telegram 13.5 turns on its **Rust MTProto** engine by default; Lead keeps the classic engine so its network features keep working. If they ever stop, Lead's menu says so, and **Compatibility Check** shows why.
 
 <br>
 

@@ -1008,6 +1008,8 @@ extension Api {
         }
         class Cons_starGiftUnique: TypeConstructorDescription {
             var flags: Int32
+            var offerMinAmount: Int64?
+            var feeBps: Int32?
             var id: Int64
             var giftId: Int64
             var title: String
@@ -1030,8 +1032,10 @@ extension Api {
             var hostId: Api.Peer?
             var offerMinStars: Int32?
             var craftChancePermille: Int32?
-            init(flags: Int32, id: Int64, giftId: Int64, title: String, slug: String, num: Int32, ownerId: Api.Peer?, ownerName: String?, ownerAddress: String?, attributes: [Api.StarGiftAttribute], availabilityIssued: Int32, availabilityTotal: Int32, giftAddress: String?, resellAmount: [Api.StarsAmount]?, releasedBy: Api.Peer?, valueAmount: Int64?, valueCurrency: String?, valueUsdAmount: Int64?, themePeer: Api.Peer?, peerColor: Api.PeerColor?, hostId: Api.Peer?, offerMinStars: Int32?, craftChancePermille: Int32?) {
+            init(flags: Int32, offerMinAmount: Int64?, feeBps: Int32?, id: Int64, giftId: Int64, title: String, slug: String, num: Int32, ownerId: Api.Peer?, ownerName: String?, ownerAddress: String?, attributes: [Api.StarGiftAttribute], availabilityIssued: Int32, availabilityTotal: Int32, giftAddress: String?, resellAmount: [Api.StarsAmount]?, releasedBy: Api.Peer?, valueAmount: Int64?, valueCurrency: String?, valueUsdAmount: Int64?, themePeer: Api.Peer?, peerColor: Api.PeerColor?, hostId: Api.Peer?, offerMinStars: Int32?, craftChancePermille: Int32?) {
                 self.flags = flags
+                self.offerMinAmount = offerMinAmount
+                self.feeBps = feeBps
                 self.id = id
                 self.giftId = giftId
                 self.title = title
@@ -1055,6 +1059,8 @@ extension Api {
                 self.offerMinStars = offerMinStars
                 self.craftChancePermille = craftChancePermille
             }
+            // Set when parsed from an older layer: serialize writes that layout back.
+            var legacyConstructor: Int32 = 0
         }
         case starGift(Cons_starGift)
         case starGiftUnique(Cons_starGiftUnique)
@@ -1123,10 +1129,81 @@ extension Api {
                 }
                 break
             case .starGiftUnique(let _data):
+                if _data.legacyConstructor == -2047825459 {
+                    if boxed {
+                        buffer.appendInt32(-2047825459)
+                    }
+                    serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                    serializeInt64(_data.id, buffer: buffer, boxed: false)
+                    serializeInt64(_data.giftId, buffer: buffer, boxed: false)
+                    serializeString(_data.title, buffer: buffer, boxed: false)
+                    serializeString(_data.slug, buffer: buffer, boxed: false)
+                    serializeInt32(_data.num, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 0) != 0 {
+                        _data.ownerId!.serialize(buffer, true)
+                    }
+                    if Int(_data.flags) & Int(1 << 1) != 0 {
+                        serializeString(_data.ownerName!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 2) != 0 {
+                        serializeString(_data.ownerAddress!, buffer: buffer, boxed: false)
+                    }
+                    buffer.appendInt32(481674261)
+                    buffer.appendInt32(Int32(_data.attributes.count))
+                    for item in _data.attributes {
+                        item.serialize(buffer, true)
+                    }
+                    serializeInt32(_data.availabilityIssued, buffer: buffer, boxed: false)
+                    serializeInt32(_data.availabilityTotal, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 3) != 0 {
+                        serializeString(_data.giftAddress!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 4) != 0 {
+                        buffer.appendInt32(481674261)
+                        buffer.appendInt32(Int32(_data.resellAmount!.count))
+                        for item in _data.resellAmount! {
+                            item.serialize(buffer, true)
+                        }
+                    }
+                    if Int(_data.flags) & Int(1 << 5) != 0 {
+                        _data.releasedBy!.serialize(buffer, true)
+                    }
+                    if Int(_data.flags) & Int(1 << 8) != 0 {
+                        serializeInt64(_data.valueAmount!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 8) != 0 {
+                        serializeString(_data.valueCurrency!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 8) != 0 {
+                        serializeInt64(_data.valueUsdAmount!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 10) != 0 {
+                        _data.themePeer!.serialize(buffer, true)
+                    }
+                    if Int(_data.flags) & Int(1 << 11) != 0 {
+                        _data.peerColor!.serialize(buffer, true)
+                    }
+                    if Int(_data.flags) & Int(1 << 12) != 0 {
+                        _data.hostId!.serialize(buffer, true)
+                    }
+                    if Int(_data.flags) & Int(1 << 13) != 0 {
+                        serializeInt32(_data.offerMinStars!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 16) != 0 {
+                        serializeInt32(_data.craftChancePermille!, buffer: buffer, boxed: false)
+                    }
+                    break
+                }
                 if boxed {
-                    buffer.appendInt32(-2047825459)
+                    buffer.appendInt32(-2027863662)
                 }
                 serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 18) != 0 {
+                    serializeInt64(_data.offerMinAmount!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 20) != 0 {
+                    serializeInt32(_data.feeBps!, buffer: buffer, boxed: false)
+                }
                 serializeInt64(_data.id, buffer: buffer, boxed: false)
                 serializeInt64(_data.giftId, buffer: buffer, boxed: false)
                 serializeString(_data.title, buffer: buffer, boxed: false)
@@ -1307,6 +1384,135 @@ extension Api {
             var _1: Int32?
             _1 = reader.readInt32()
             var _2: Int64?
+            if Int(_1 ?? 0) & Int(1 << 18) != 0 {
+                _2 = reader.readInt64()
+            }
+            var _3: Int32?
+            if Int(_1 ?? 0) & Int(1 << 20) != 0 {
+                _3 = reader.readInt32()
+            }
+            var _4: Int64?
+            _4 = reader.readInt64()
+            var _5: Int64?
+            _5 = reader.readInt64()
+            var _6: String?
+            _6 = parseString(reader)
+            var _7: String?
+            _7 = parseString(reader)
+            var _8: Int32?
+            _8 = reader.readInt32()
+            var _9: Api.Peer?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                if let signature = reader.readInt32() {
+                    _9 = Api.parse(reader, signature: signature) as? Api.Peer
+                }
+            }
+            var _10: String?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _10 = parseString(reader)
+            }
+            var _11: String?
+            if Int(_1 ?? 0) & Int(1 << 2) != 0 {
+                _11 = parseString(reader)
+            }
+            var _12: [Api.StarGiftAttribute]?
+            if let _ = reader.readInt32() {
+                _12 = Api.parseVector(reader, elementSignature: 0, elementType: Api.StarGiftAttribute.self)
+            }
+            var _13: Int32?
+            _13 = reader.readInt32()
+            var _14: Int32?
+            _14 = reader.readInt32()
+            var _15: String?
+            if Int(_1 ?? 0) & Int(1 << 3) != 0 {
+                _15 = parseString(reader)
+            }
+            var _16: [Api.StarsAmount]?
+            if Int(_1 ?? 0) & Int(1 << 4) != 0 {
+                if let _ = reader.readInt32() {
+                    _16 = Api.parseVector(reader, elementSignature: 0, elementType: Api.StarsAmount.self)
+                }
+            }
+            var _17: Api.Peer?
+            if Int(_1 ?? 0) & Int(1 << 5) != 0 {
+                if let signature = reader.readInt32() {
+                    _17 = Api.parse(reader, signature: signature) as? Api.Peer
+                }
+            }
+            var _18: Int64?
+            if Int(_1 ?? 0) & Int(1 << 8) != 0 {
+                _18 = reader.readInt64()
+            }
+            var _19: String?
+            if Int(_1 ?? 0) & Int(1 << 8) != 0 {
+                _19 = parseString(reader)
+            }
+            var _20: Int64?
+            if Int(_1 ?? 0) & Int(1 << 8) != 0 {
+                _20 = reader.readInt64()
+            }
+            var _21: Api.Peer?
+            if Int(_1 ?? 0) & Int(1 << 10) != 0 {
+                if let signature = reader.readInt32() {
+                    _21 = Api.parse(reader, signature: signature) as? Api.Peer
+                }
+            }
+            var _22: Api.PeerColor?
+            if Int(_1 ?? 0) & Int(1 << 11) != 0 {
+                if let signature = reader.readInt32() {
+                    _22 = Api.parse(reader, signature: signature) as? Api.PeerColor
+                }
+            }
+            var _23: Api.Peer?
+            if Int(_1 ?? 0) & Int(1 << 12) != 0 {
+                if let signature = reader.readInt32() {
+                    _23 = Api.parse(reader, signature: signature) as? Api.Peer
+                }
+            }
+            var _24: Int32?
+            if Int(_1 ?? 0) & Int(1 << 13) != 0 {
+                _24 = reader.readInt32()
+            }
+            var _25: Int32?
+            if Int(_1 ?? 0) & Int(1 << 16) != 0 {
+                _25 = reader.readInt32()
+            }
+            let _c1 = _1 != nil
+            let _c2 = (Int(_1 ?? 0) & Int(1 << 18) == 0) || _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 20) == 0) || _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = _7 != nil
+            let _c8 = _8 != nil
+            let _c9 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _9 != nil
+            let _c10 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _10 != nil
+            let _c11 = (Int(_1 ?? 0) & Int(1 << 2) == 0) || _11 != nil
+            let _c12 = _12 != nil
+            let _c13 = _13 != nil
+            let _c14 = _14 != nil
+            let _c15 = (Int(_1 ?? 0) & Int(1 << 3) == 0) || _15 != nil
+            let _c16 = (Int(_1 ?? 0) & Int(1 << 4) == 0) || _16 != nil
+            let _c17 = (Int(_1 ?? 0) & Int(1 << 5) == 0) || _17 != nil
+            let _c18 = (Int(_1 ?? 0) & Int(1 << 8) == 0) || _18 != nil
+            let _c19 = (Int(_1 ?? 0) & Int(1 << 8) == 0) || _19 != nil
+            let _c20 = (Int(_1 ?? 0) & Int(1 << 8) == 0) || _20 != nil
+            let _c21 = (Int(_1 ?? 0) & Int(1 << 10) == 0) || _21 != nil
+            let _c22 = (Int(_1 ?? 0) & Int(1 << 11) == 0) || _22 != nil
+            let _c23 = (Int(_1 ?? 0) & Int(1 << 12) == 0) || _23 != nil
+            let _c24 = (Int(_1 ?? 0) & Int(1 << 13) == 0) || _24 != nil
+            let _c25 = (Int(_1 ?? 0) & Int(1 << 16) == 0) || _25 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 && _c12 && _c13 && _c14 && _c15 && _c16 && _c17 && _c18 && _c19 && _c20 && _c21 && _c22 && _c23 && _c24 && _c25 {
+                return Api.StarGift.starGiftUnique(Cons_starGiftUnique(flags: _1!, offerMinAmount: _2, feeBps: _3, id: _4!, giftId: _5!, title: _6!, slug: _7!, num: _8!, ownerId: _9, ownerName: _10, ownerAddress: _11, attributes: _12!, availabilityIssued: _13!, availabilityTotal: _14!, giftAddress: _15, resellAmount: _16, releasedBy: _17, valueAmount: _18, valueCurrency: _19, valueUsdAmount: _20, themePeer: _21, peerColor: _22, hostId: _23, offerMinStars: _24, craftChancePermille: _25))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_starGiftUnique_85f0a9cd(_ reader: BufferReader) -> StarGift? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
             _2 = reader.readInt64()
             var _3: Int64?
             _3 = reader.readInt64()
@@ -1416,7 +1622,9 @@ extension Api {
             let _c22 = (Int(_1 ?? 0) & Int(1 << 13) == 0) || _22 != nil
             let _c23 = (Int(_1 ?? 0) & Int(1 << 16) == 0) || _23 != nil
             if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 && _c12 && _c13 && _c14 && _c15 && _c16 && _c17 && _c18 && _c19 && _c20 && _c21 && _c22 && _c23 {
-                return Api.StarGift.starGiftUnique(Cons_starGiftUnique(flags: _1!, id: _2!, giftId: _3!, title: _4!, slug: _5!, num: _6!, ownerId: _7, ownerName: _8, ownerAddress: _9, attributes: _10!, availabilityIssued: _11!, availabilityTotal: _12!, giftAddress: _13, resellAmount: _14, releasedBy: _15, valueAmount: _16, valueCurrency: _17, valueUsdAmount: _18, themePeer: _19, peerColor: _20, hostId: _21, offerMinStars: _22, craftChancePermille: _23))
+                let _result = Cons_starGiftUnique(flags: _1!, offerMinAmount: nil, feeBps: nil, id: _2!, giftId: _3!, title: _4!, slug: _5!, num: _6!, ownerId: _7, ownerName: _8, ownerAddress: _9, attributes: _10!, availabilityIssued: _11!, availabilityTotal: _12!, giftAddress: _13, resellAmount: _14, releasedBy: _15, valueAmount: _16, valueCurrency: _17, valueUsdAmount: _18, themePeer: _19, peerColor: _20, hostId: _21, offerMinStars: _22, craftChancePermille: _23)
+                _result.legacyConstructor = -2047825459
+                return Api.StarGift.starGiftUnique(_result)
             }
             else {
                 return nil
@@ -1469,268 +1677,6 @@ extension Api {
             let _c3 = _3 != nil
             if _c1 && _c2 && _c3 {
                 return Api.StarGiftActiveAuctionState.starGiftActiveAuctionState(Cons_starGiftActiveAuctionState(gift: _1!, state: _2!, userState: _3!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum StarGiftAttribute: TypeConstructorDescription {
-        class Cons_starGiftAttributeBackdrop: TypeConstructorDescription {
-            var name: String
-            var backdropId: Int32
-            var centerColor: Int32
-            var edgeColor: Int32
-            var patternColor: Int32
-            var textColor: Int32
-            var rarity: Api.StarGiftAttributeRarity
-            init(name: String, backdropId: Int32, centerColor: Int32, edgeColor: Int32, patternColor: Int32, textColor: Int32, rarity: Api.StarGiftAttributeRarity) {
-                self.name = name
-                self.backdropId = backdropId
-                self.centerColor = centerColor
-                self.edgeColor = edgeColor
-                self.patternColor = patternColor
-                self.textColor = textColor
-                self.rarity = rarity
-            }
-        }
-        class Cons_starGiftAttributeModel: TypeConstructorDescription {
-            var flags: Int32
-            var name: String
-            var document: Api.Document
-            var rarity: Api.StarGiftAttributeRarity
-            init(flags: Int32, name: String, document: Api.Document, rarity: Api.StarGiftAttributeRarity) {
-                self.flags = flags
-                self.name = name
-                self.document = document
-                self.rarity = rarity
-            }
-        }
-        class Cons_starGiftAttributeOriginalDetails: TypeConstructorDescription {
-            var flags: Int32
-            var senderId: Api.Peer?
-            var recipientId: Api.Peer
-            var date: Int32
-            var message: Api.TextWithEntities?
-            init(flags: Int32, senderId: Api.Peer?, recipientId: Api.Peer, date: Int32, message: Api.TextWithEntities?) {
-                self.flags = flags
-                self.senderId = senderId
-                self.recipientId = recipientId
-                self.date = date
-                self.message = message
-            }
-        }
-        class Cons_starGiftAttributePattern: TypeConstructorDescription {
-            var name: String
-            var document: Api.Document
-            var rarity: Api.StarGiftAttributeRarity
-            init(name: String, document: Api.Document, rarity: Api.StarGiftAttributeRarity) {
-                self.name = name
-                self.document = document
-                self.rarity = rarity
-            }
-        }
-        case starGiftAttributeBackdrop(Cons_starGiftAttributeBackdrop)
-        case starGiftAttributeModel(Cons_starGiftAttributeModel)
-        case starGiftAttributeOriginalDetails(Cons_starGiftAttributeOriginalDetails)
-        case starGiftAttributePattern(Cons_starGiftAttributePattern)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .starGiftAttributeBackdrop(let _data):
-                if boxed {
-                    buffer.appendInt32(-1624963868)
-                }
-                serializeString(_data.name, buffer: buffer, boxed: false)
-                serializeInt32(_data.backdropId, buffer: buffer, boxed: false)
-                serializeInt32(_data.centerColor, buffer: buffer, boxed: false)
-                serializeInt32(_data.edgeColor, buffer: buffer, boxed: false)
-                serializeInt32(_data.patternColor, buffer: buffer, boxed: false)
-                serializeInt32(_data.textColor, buffer: buffer, boxed: false)
-                _data.rarity.serialize(buffer, true)
-                break
-            case .starGiftAttributeModel(let _data):
-                if boxed {
-                    buffer.appendInt32(1448235490)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeString(_data.name, buffer: buffer, boxed: false)
-                _data.document.serialize(buffer, true)
-                _data.rarity.serialize(buffer, true)
-                break
-            case .starGiftAttributeOriginalDetails(let _data):
-                if boxed {
-                    buffer.appendInt32(-524291476)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    _data.senderId!.serialize(buffer, true)
-                }
-                _data.recipientId.serialize(buffer, true)
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 1) != 0 {
-                    _data.message!.serialize(buffer, true)
-                }
-                break
-            case .starGiftAttributePattern(let _data):
-                if boxed {
-                    buffer.appendInt32(1315997162)
-                }
-                serializeString(_data.name, buffer: buffer, boxed: false)
-                _data.document.serialize(buffer, true)
-                _data.rarity.serialize(buffer, true)
-                break
-            }
-        }
-
-        static func parse_starGiftAttributeBackdrop(_ reader: BufferReader) -> StarGiftAttribute? {
-            var _1: String?
-            _1 = parseString(reader)
-            var _2: Int32?
-            _2 = reader.readInt32()
-            var _3: Int32?
-            _3 = reader.readInt32()
-            var _4: Int32?
-            _4 = reader.readInt32()
-            var _5: Int32?
-            _5 = reader.readInt32()
-            var _6: Int32?
-            _6 = reader.readInt32()
-            var _7: Api.StarGiftAttributeRarity?
-            if let signature = reader.readInt32() {
-                _7 = Api.parse(reader, signature: signature) as? Api.StarGiftAttributeRarity
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = _6 != nil
-            let _c7 = _7 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 {
-                return Api.StarGiftAttribute.starGiftAttributeBackdrop(Cons_starGiftAttributeBackdrop(name: _1!, backdropId: _2!, centerColor: _3!, edgeColor: _4!, patternColor: _5!, textColor: _6!, rarity: _7!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_starGiftAttributeModel(_ reader: BufferReader) -> StarGiftAttribute? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: String?
-            _2 = parseString(reader)
-            var _3: Api.Document?
-            if let signature = reader.readInt32() {
-                _3 = Api.parse(reader, signature: signature) as? Api.Document
-            }
-            var _4: Api.StarGiftAttributeRarity?
-            if let signature = reader.readInt32() {
-                _4 = Api.parse(reader, signature: signature) as? Api.StarGiftAttributeRarity
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            if _c1 && _c2 && _c3 && _c4 {
-                return Api.StarGiftAttribute.starGiftAttributeModel(Cons_starGiftAttributeModel(flags: _1!, name: _2!, document: _3!, rarity: _4!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_starGiftAttributeOriginalDetails(_ reader: BufferReader) -> StarGiftAttribute? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Api.Peer?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                if let signature = reader.readInt32() {
-                    _2 = Api.parse(reader, signature: signature) as? Api.Peer
-                }
-            }
-            var _3: Api.Peer?
-            if let signature = reader.readInt32() {
-                _3 = Api.parse(reader, signature: signature) as? Api.Peer
-            }
-            var _4: Int32?
-            _4 = reader.readInt32()
-            var _5: Api.TextWithEntities?
-            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
-                if let signature = reader.readInt32() {
-                    _5 = Api.parse(reader, signature: signature) as? Api.TextWithEntities
-                }
-            }
-            let _c1 = _1 != nil
-            let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _5 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 {
-                return Api.StarGiftAttribute.starGiftAttributeOriginalDetails(Cons_starGiftAttributeOriginalDetails(flags: _1!, senderId: _2, recipientId: _3!, date: _4!, message: _5))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_starGiftAttributePattern(_ reader: BufferReader) -> StarGiftAttribute? {
-            var _1: String?
-            _1 = parseString(reader)
-            var _2: Api.Document?
-            if let signature = reader.readInt32() {
-                _2 = Api.parse(reader, signature: signature) as? Api.Document
-            }
-            var _3: Api.StarGiftAttributeRarity?
-            if let signature = reader.readInt32() {
-                _3 = Api.parse(reader, signature: signature) as? Api.StarGiftAttributeRarity
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            if _c1 && _c2 && _c3 {
-                return Api.StarGiftAttribute.starGiftAttributePattern(Cons_starGiftAttributePattern(name: _1!, document: _2!, rarity: _3!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum StarGiftAttributeCounter: TypeConstructorDescription {
-        class Cons_starGiftAttributeCounter: TypeConstructorDescription {
-            var attribute: Api.StarGiftAttributeId
-            var count: Int32
-            init(attribute: Api.StarGiftAttributeId, count: Int32) {
-                self.attribute = attribute
-                self.count = count
-            }
-        }
-        case starGiftAttributeCounter(Cons_starGiftAttributeCounter)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .starGiftAttributeCounter(let _data):
-                if boxed {
-                    buffer.appendInt32(783398488)
-                }
-                _data.attribute.serialize(buffer, true)
-                serializeInt32(_data.count, buffer: buffer, boxed: false)
-                break
-            }
-        }
-
-        static func parse_starGiftAttributeCounter(_ reader: BufferReader) -> StarGiftAttributeCounter? {
-            var _1: Api.StarGiftAttributeId?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.StarGiftAttributeId
-            }
-            var _2: Int32?
-            _2 = reader.readInt32()
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            if _c1 && _c2 {
-                return Api.StarGiftAttributeCounter.starGiftAttributeCounter(Cons_starGiftAttributeCounter(attribute: _1!, count: _2!))
             }
             else {
                 return nil

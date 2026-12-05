@@ -1011,7 +1011,8 @@ extension Api {
             var effect: Int64?
             var suggestedPost: Api.SuggestedPost?
             var richMessage: Api.RichMessage?
-            init(flags: Int32, replyTo: Api.InputReplyTo?, message: String, entities: [Api.MessageEntity]?, media: Api.InputMedia?, date: Int32, effect: Int64?, suggestedPost: Api.SuggestedPost?, richMessage: Api.RichMessage?) {
+            var aiStyle: Api.InputAiComposeStyle?
+            init(flags: Int32, replyTo: Api.InputReplyTo?, message: String, entities: [Api.MessageEntity]?, media: Api.InputMedia?, date: Int32, effect: Int64?, suggestedPost: Api.SuggestedPost?, richMessage: Api.RichMessage?, aiStyle: Api.InputAiComposeStyle?) {
                 self.flags = flags
                 self.replyTo = replyTo
                 self.message = message
@@ -1021,15 +1022,22 @@ extension Api {
                 self.effect = effect
                 self.suggestedPost = suggestedPost
                 self.richMessage = richMessage
+                self.aiStyle = aiStyle
             }
+            // Set when parsed from an older layer: serialize writes that layout back.
+            var legacyConstructor: Int32 = 0
         }
         class Cons_draftMessageEmpty: TypeConstructorDescription {
             var flags: Int32
             var date: Int32?
-            init(flags: Int32, date: Int32?) {
+            var aiStyle: Api.InputAiComposeStyle?
+            init(flags: Int32, date: Int32?, aiStyle: Api.InputAiComposeStyle?) {
                 self.flags = flags
                 self.date = date
+                self.aiStyle = aiStyle
             }
+            // Set when parsed from an older layer: serialize writes that layout back.
+            var legacyConstructor: Int32 = 0
         }
         case draftMessage(Cons_draftMessage)
         case draftMessageEmpty(Cons_draftMessageEmpty)
@@ -1037,8 +1045,39 @@ extension Api {
         func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
             switch self {
             case .draftMessage(let _data):
+                if _data.legacyConstructor == 1627271828 {
+                    if boxed {
+                        buffer.appendInt32(1627271828)
+                    }
+                    serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 4) != 0 {
+                        _data.replyTo!.serialize(buffer, true)
+                    }
+                    serializeString(_data.message, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 3) != 0 {
+                        buffer.appendInt32(481674261)
+                        buffer.appendInt32(Int32(_data.entities!.count))
+                        for item in _data.entities! {
+                            item.serialize(buffer, true)
+                        }
+                    }
+                    if Int(_data.flags) & Int(1 << 5) != 0 {
+                        _data.media!.serialize(buffer, true)
+                    }
+                    serializeInt32(_data.date, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 7) != 0 {
+                        serializeInt64(_data.effect!, buffer: buffer, boxed: false)
+                    }
+                    if Int(_data.flags) & Int(1 << 8) != 0 {
+                        _data.suggestedPost!.serialize(buffer, true)
+                    }
+                    if Int(_data.flags) & Int(1 << 9) != 0 {
+                        _data.richMessage!.serialize(buffer, true)
+                    }
+                    break
+                }
                 if boxed {
-                    buffer.appendInt32(1627271828)
+                    buffer.appendInt32(-1666067206)
                 }
                 serializeInt32(_data.flags, buffer: buffer, boxed: false)
                 if Int(_data.flags) & Int(1 << 4) != 0 {
@@ -1065,20 +1104,100 @@ extension Api {
                 if Int(_data.flags) & Int(1 << 9) != 0 {
                     _data.richMessage!.serialize(buffer, true)
                 }
+                if Int(_data.flags) & Int(1 << 10) != 0 {
+                    _data.aiStyle!.serialize(buffer, true)
+                }
                 break
             case .draftMessageEmpty(let _data):
+                if _data.legacyConstructor == 453805082 {
+                    if boxed {
+                        buffer.appendInt32(453805082)
+                    }
+                    serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 0) != 0 {
+                        serializeInt32(_data.date!, buffer: buffer, boxed: false)
+                    }
+                    break
+                }
                 if boxed {
-                    buffer.appendInt32(453805082)
+                    buffer.appendInt32(583289800)
                 }
                 serializeInt32(_data.flags, buffer: buffer, boxed: false)
                 if Int(_data.flags) & Int(1 << 0) != 0 {
                     serializeInt32(_data.date!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    _data.aiStyle!.serialize(buffer, true)
                 }
                 break
             }
         }
 
         static func parse_draftMessage(_ reader: BufferReader) -> DraftMessage? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Api.InputReplyTo?
+            if Int(_1 ?? 0) & Int(1 << 4) != 0 {
+                if let signature = reader.readInt32() {
+                    _2 = Api.parse(reader, signature: signature) as? Api.InputReplyTo
+                }
+            }
+            var _3: String?
+            _3 = parseString(reader)
+            var _4: [Api.MessageEntity]?
+            if Int(_1 ?? 0) & Int(1 << 3) != 0 {
+                if let _ = reader.readInt32() {
+                    _4 = Api.parseVector(reader, elementSignature: 0, elementType: Api.MessageEntity.self)
+                }
+            }
+            var _5: Api.InputMedia?
+            if Int(_1 ?? 0) & Int(1 << 5) != 0 {
+                if let signature = reader.readInt32() {
+                    _5 = Api.parse(reader, signature: signature) as? Api.InputMedia
+                }
+            }
+            var _6: Int32?
+            _6 = reader.readInt32()
+            var _7: Int64?
+            if Int(_1 ?? 0) & Int(1 << 7) != 0 {
+                _7 = reader.readInt64()
+            }
+            var _8: Api.SuggestedPost?
+            if Int(_1 ?? 0) & Int(1 << 8) != 0 {
+                if let signature = reader.readInt32() {
+                    _8 = Api.parse(reader, signature: signature) as? Api.SuggestedPost
+                }
+            }
+            var _9: Api.RichMessage?
+            if Int(_1 ?? 0) & Int(1 << 9) != 0 {
+                if let signature = reader.readInt32() {
+                    _9 = Api.parse(reader, signature: signature) as? Api.RichMessage
+                }
+            }
+            var _10: Api.InputAiComposeStyle?
+            if Int(_1 ?? 0) & Int(1 << 10) != 0 {
+                if let signature = reader.readInt32() {
+                    _10 = Api.parse(reader, signature: signature) as? Api.InputAiComposeStyle
+                }
+            }
+            let _c1 = _1 != nil
+            let _c2 = (Int(_1 ?? 0) & Int(1 << 4) == 0) || _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 3) == 0) || _4 != nil
+            let _c5 = (Int(_1 ?? 0) & Int(1 << 5) == 0) || _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = (Int(_1 ?? 0) & Int(1 << 7) == 0) || _7 != nil
+            let _c8 = (Int(_1 ?? 0) & Int(1 << 8) == 0) || _8 != nil
+            let _c9 = (Int(_1 ?? 0) & Int(1 << 9) == 0) || _9 != nil
+            let _c10 = (Int(_1 ?? 0) & Int(1 << 10) == 0) || _10 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 {
+                return Api.DraftMessage.draftMessage(Cons_draftMessage(flags: _1!, replyTo: _2, message: _3!, entities: _4, media: _5, date: _6!, effect: _7, suggestedPost: _8, richMessage: _9, aiStyle: _10))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_draftMessage_60fe3294(_ reader: BufferReader) -> DraftMessage? {
             var _1: Int32?
             _1 = reader.readInt32()
             var _2: Api.InputReplyTo?
@@ -1129,7 +1248,9 @@ extension Api {
             let _c8 = (Int(_1 ?? 0) & Int(1 << 8) == 0) || _8 != nil
             let _c9 = (Int(_1 ?? 0) & Int(1 << 9) == 0) || _9 != nil
             if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 {
-                return Api.DraftMessage.draftMessage(Cons_draftMessage(flags: _1!, replyTo: _2, message: _3!, entities: _4, media: _5, date: _6!, effect: _7, suggestedPost: _8, richMessage: _9))
+                let _result = Cons_draftMessage(flags: _1!, replyTo: _2, message: _3!, entities: _4, media: _5, date: _6!, effect: _7, suggestedPost: _8, richMessage: _9, aiStyle: nil)
+                _result.legacyConstructor = 1627271828
+                return Api.DraftMessage.draftMessage(_result)
             }
             else {
                 return nil
@@ -1142,10 +1263,35 @@ extension Api {
             if Int(_1 ?? 0) & Int(1 << 0) != 0 {
                 _2 = reader.readInt32()
             }
+            var _3: Api.InputAiComposeStyle?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                if let signature = reader.readInt32() {
+                    _3 = Api.parse(reader, signature: signature) as? Api.InputAiComposeStyle
+                }
+            }
+            let _c1 = _1 != nil
+            let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _3 != nil
+            if _c1 && _c2 && _c3 {
+                return Api.DraftMessage.draftMessageEmpty(Cons_draftMessageEmpty(flags: _1!, date: _2, aiStyle: _3))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_draftMessageEmpty_1b0c841a(_ reader: BufferReader) -> DraftMessage? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int32?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _2 = reader.readInt32()
+            }
             let _c1 = _1 != nil
             let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
             if _c1 && _c2 {
-                return Api.DraftMessage.draftMessageEmpty(Cons_draftMessageEmpty(flags: _1!, date: _2))
+                let _result = Cons_draftMessageEmpty(flags: _1!, date: _2, aiStyle: nil)
+                _result.legacyConstructor = 453805082
+                return Api.DraftMessage.draftMessageEmpty(_result)
             }
             else {
                 return nil
@@ -1646,108 +1792,6 @@ extension Api {
         }
         static func parse_encryptedFileEmpty(_ reader: BufferReader) -> EncryptedFile? {
             return Api.EncryptedFile.encryptedFileEmpty
-        }
-    }
-}
-extension Api {
-    enum EncryptedMessage: TypeConstructorDescription {
-        class Cons_encryptedMessage: TypeConstructorDescription {
-            var randomId: Int64
-            var chatId: Int32
-            var date: Int32
-            var bytes: Buffer
-            var file: Api.EncryptedFile
-            init(randomId: Int64, chatId: Int32, date: Int32, bytes: Buffer, file: Api.EncryptedFile) {
-                self.randomId = randomId
-                self.chatId = chatId
-                self.date = date
-                self.bytes = bytes
-                self.file = file
-            }
-        }
-        class Cons_encryptedMessageService: TypeConstructorDescription {
-            var randomId: Int64
-            var chatId: Int32
-            var date: Int32
-            var bytes: Buffer
-            init(randomId: Int64, chatId: Int32, date: Int32, bytes: Buffer) {
-                self.randomId = randomId
-                self.chatId = chatId
-                self.date = date
-                self.bytes = bytes
-            }
-        }
-        case encryptedMessage(Cons_encryptedMessage)
-        case encryptedMessageService(Cons_encryptedMessageService)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .encryptedMessage(let _data):
-                if boxed {
-                    buffer.appendInt32(-317144808)
-                }
-                serializeInt64(_data.randomId, buffer: buffer, boxed: false)
-                serializeInt32(_data.chatId, buffer: buffer, boxed: false)
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                serializeBytes(_data.bytes, buffer: buffer, boxed: false)
-                _data.file.serialize(buffer, true)
-                break
-            case .encryptedMessageService(let _data):
-                if boxed {
-                    buffer.appendInt32(594758406)
-                }
-                serializeInt64(_data.randomId, buffer: buffer, boxed: false)
-                serializeInt32(_data.chatId, buffer: buffer, boxed: false)
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                serializeBytes(_data.bytes, buffer: buffer, boxed: false)
-                break
-            }
-        }
-
-        static func parse_encryptedMessage(_ reader: BufferReader) -> EncryptedMessage? {
-            var _1: Int64?
-            _1 = reader.readInt64()
-            var _2: Int32?
-            _2 = reader.readInt32()
-            var _3: Int32?
-            _3 = reader.readInt32()
-            var _4: Buffer?
-            _4 = parseBytes(reader)
-            var _5: Api.EncryptedFile?
-            if let signature = reader.readInt32() {
-                _5 = Api.parse(reader, signature: signature) as? Api.EncryptedFile
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 {
-                return Api.EncryptedMessage.encryptedMessage(Cons_encryptedMessage(randomId: _1!, chatId: _2!, date: _3!, bytes: _4!, file: _5!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_encryptedMessageService(_ reader: BufferReader) -> EncryptedMessage? {
-            var _1: Int64?
-            _1 = reader.readInt64()
-            var _2: Int32?
-            _2 = reader.readInt32()
-            var _3: Int32?
-            _3 = reader.readInt32()
-            var _4: Buffer?
-            _4 = parseBytes(reader)
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            if _c1 && _c2 && _c3 && _c4 {
-                return Api.EncryptedMessage.encryptedMessageService(Cons_encryptedMessageService(randomId: _1!, chatId: _2!, date: _3!, bytes: _4!))
-            }
-            else {
-                return nil
-            }
         }
     }
 }

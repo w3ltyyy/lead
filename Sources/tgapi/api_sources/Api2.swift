@@ -1,4 +1,58 @@
 extension Api {
+    enum ChannelAdminLogEvent: TypeConstructorDescription {
+        class Cons_channelAdminLogEvent: TypeConstructorDescription {
+            var id: Int64
+            var date: Int32
+            var userId: Int64
+            var action: Api.ChannelAdminLogEventAction
+            init(id: Int64, date: Int32, userId: Int64, action: Api.ChannelAdminLogEventAction) {
+                self.id = id
+                self.date = date
+                self.userId = userId
+                self.action = action
+            }
+        }
+        case channelAdminLogEvent(Cons_channelAdminLogEvent)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .channelAdminLogEvent(let _data):
+                if boxed {
+                    buffer.appendInt32(531458253)
+                }
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                serializeInt64(_data.userId, buffer: buffer, boxed: false)
+                _data.action.serialize(buffer, true)
+                break
+            }
+        }
+
+        static func parse_channelAdminLogEvent(_ reader: BufferReader) -> ChannelAdminLogEvent? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            var _2: Int32?
+            _2 = reader.readInt32()
+            var _3: Int64?
+            _3 = reader.readInt64()
+            var _4: Api.ChannelAdminLogEventAction?
+            if let signature = reader.readInt32() {
+                _4 = Api.parse(reader, signature: signature) as? Api.ChannelAdminLogEventAction
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            if _c1 && _c2 && _c3 && _c4 {
+                return Api.ChannelAdminLogEvent.channelAdminLogEvent(Cons_channelAdminLogEvent(id: _1!, date: _2!, userId: _3!, action: _4!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
     enum ChannelAdminLogEventAction: TypeConstructorDescription {
         class Cons_channelAdminLogEventActionChangeAbout: TypeConstructorDescription {
             var prevValue: String

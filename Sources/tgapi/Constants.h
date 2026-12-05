@@ -80,6 +80,10 @@
 #define kSaveDeletedStories @"LeadSaveDeletedStories"
 // In-app banner when Anti-Revoke catches a deletion.
 #define kDeletionBanner @"LeadDeletionBanner"
+// Which chats the banner is shown for (default on). Suffixes match the Anti-Revoke ones.
+#define kDeletionBannerPrivate @"LeadDeletionBannerPrivate"
+#define kDeletionBannerGroups @"LeadDeletionBannerGroups"
+#define kDeletionBannerChannels @"LeadDeletionBannerChannels"
 // Log name / username / photo changes of people you talk to.
 #define kProfileChangesLog @"LeadProfileChangesLog"
 // Profile button with the peer's ID and estimated registration date.
@@ -93,17 +97,33 @@
 #define kSensitiveContent @"LeadSensitiveContent"
 #define kAccountGetContentSettings -1952756306 // account.getContentSettings#8b9b4dae
 #define kAccountSetContentSettings -1250643605 // account.setContentSettings#b574b16b
+// Keep Telegram on MtProtoKit: since 13.5 it defaults to its Rust network engine, which
+// none of Lead's network hooks can see.
+#define kKeepMtProtoKit @"LeadKeepMtProtoKit"
+// Lead checks GitHub releases for a newer version (menu card, one banner per version).
+#define kLeadUpdateCheck @"LeadUpdateCheck"
+// Settings shared by every client on this phone (through the shared app group).
+#define kSettingsSync @"LeadSettingsSync"
 // Name shown for this device in Active Sessions.
 #define kFakeDeviceEnabled @"LeadFakeDeviceEnabled"
 #define kFakeDeviceName @"LeadFakeDeviceName"
 // TL layers Lead's parser understands (Sources/tgapi/api_sources).
 #define kLeadApiLayerMin 232
-#define kLeadApiLayerMax 233
+#define kLeadApiLayerMax 236
 // Hide the proxy sponsor channel and PSA banners from help.getPromoData.
 #define kHideProxyPromo @"LeadHideProxyPromo"
 
 // Anti-features
 #define kAntiRevoke @"LeadAntiRevoke"
+// Which chats Anti-Revoke keeps deletions in (default on): private chats, groups
+// (basic and supergroups), channels.
+#define kAntiRevokePrivate @"LeadAntiRevokePrivate"
+#define kAntiRevokeGroups @"LeadAntiRevokeGroups"
+#define kAntiRevokeChannels @"LeadAntiRevokeChannels"
+// Channel/supergroup ids (NSString) where Anti-Revoke is off: deletions go through.
+#define kAntiRevokeExcludedChannels @"LeadAntiRevokeExcludedChannels"
+// id -> display name, so the exclusions list stays readable after the log is cleared.
+#define kAntiRevokeExcludedNames @"LeadAntiRevokeExcludedNames"
 #define kAntiEdit @"LeadAntiEdit"
 #define kAntiSelfDestruct @"LeadAntiSelfDestruct"
 #define kAntiAutoDelete @"LeadAntiAutoDelete"

@@ -1,4 +1,402 @@
 extension Api {
+    enum PhoneCall: TypeConstructorDescription {
+        class Cons_phoneCall: TypeConstructorDescription {
+            var flags: Int32
+            var id: Int64
+            var accessHash: Int64
+            var date: Int32
+            var adminId: Int64
+            var participantId: Int64
+            var gAOrB: Buffer
+            var keyFingerprint: Int64
+            var `protocol`: Api.PhoneCallProtocol
+            var connections: [Api.PhoneConnection]
+            var startDate: Int32
+            var customParameters: Api.DataJSON?
+            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, gAOrB: Buffer, keyFingerprint: Int64, `protocol`: Api.PhoneCallProtocol, connections: [Api.PhoneConnection], startDate: Int32, customParameters: Api.DataJSON?) {
+                self.flags = flags
+                self.id = id
+                self.accessHash = accessHash
+                self.date = date
+                self.adminId = adminId
+                self.participantId = participantId
+                self.gAOrB = gAOrB
+                self.keyFingerprint = keyFingerprint
+                self.`protocol` = `protocol`
+                self.connections = connections
+                self.startDate = startDate
+                self.customParameters = customParameters
+            }
+        }
+        class Cons_phoneCallAccepted: TypeConstructorDescription {
+            var flags: Int32
+            var id: Int64
+            var accessHash: Int64
+            var date: Int32
+            var adminId: Int64
+            var participantId: Int64
+            var gB: Buffer
+            var `protocol`: Api.PhoneCallProtocol
+            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, gB: Buffer, `protocol`: Api.PhoneCallProtocol) {
+                self.flags = flags
+                self.id = id
+                self.accessHash = accessHash
+                self.date = date
+                self.adminId = adminId
+                self.participantId = participantId
+                self.gB = gB
+                self.`protocol` = `protocol`
+            }
+        }
+        class Cons_phoneCallDiscarded: TypeConstructorDescription {
+            var flags: Int32
+            var id: Int64
+            var reason: Api.PhoneCallDiscardReason?
+            var duration: Int32?
+            init(flags: Int32, id: Int64, reason: Api.PhoneCallDiscardReason?, duration: Int32?) {
+                self.flags = flags
+                self.id = id
+                self.reason = reason
+                self.duration = duration
+            }
+        }
+        class Cons_phoneCallEmpty: TypeConstructorDescription {
+            var id: Int64
+            init(id: Int64) {
+                self.id = id
+            }
+        }
+        class Cons_phoneCallRequested: TypeConstructorDescription {
+            var flags: Int32
+            var id: Int64
+            var accessHash: Int64
+            var date: Int32
+            var adminId: Int64
+            var participantId: Int64
+            var gAHash: Buffer
+            var `protocol`: Api.PhoneCallProtocol
+            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, gAHash: Buffer, `protocol`: Api.PhoneCallProtocol) {
+                self.flags = flags
+                self.id = id
+                self.accessHash = accessHash
+                self.date = date
+                self.adminId = adminId
+                self.participantId = participantId
+                self.gAHash = gAHash
+                self.`protocol` = `protocol`
+            }
+        }
+        class Cons_phoneCallWaiting: TypeConstructorDescription {
+            var flags: Int32
+            var id: Int64
+            var accessHash: Int64
+            var date: Int32
+            var adminId: Int64
+            var participantId: Int64
+            var `protocol`: Api.PhoneCallProtocol
+            var receiveDate: Int32?
+            init(flags: Int32, id: Int64, accessHash: Int64, date: Int32, adminId: Int64, participantId: Int64, `protocol`: Api.PhoneCallProtocol, receiveDate: Int32?) {
+                self.flags = flags
+                self.id = id
+                self.accessHash = accessHash
+                self.date = date
+                self.adminId = adminId
+                self.participantId = participantId
+                self.`protocol` = `protocol`
+                self.receiveDate = receiveDate
+            }
+        }
+        case phoneCall(Cons_phoneCall)
+        case phoneCallAccepted(Cons_phoneCallAccepted)
+        case phoneCallDiscarded(Cons_phoneCallDiscarded)
+        case phoneCallEmpty(Cons_phoneCallEmpty)
+        case phoneCallRequested(Cons_phoneCallRequested)
+        case phoneCallWaiting(Cons_phoneCallWaiting)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .phoneCall(let _data):
+                if boxed {
+                    buffer.appendInt32(810769141)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
+                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
+                serializeBytes(_data.gAOrB, buffer: buffer, boxed: false)
+                serializeInt64(_data.keyFingerprint, buffer: buffer, boxed: false)
+                _data.`protocol`.serialize(buffer, true)
+                buffer.appendInt32(481674261)
+                buffer.appendInt32(Int32(_data.connections.count))
+                for item in _data.connections {
+                    item.serialize(buffer, true)
+                }
+                serializeInt32(_data.startDate, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 7) != 0 {
+                    _data.customParameters!.serialize(buffer, true)
+                }
+                break
+            case .phoneCallAccepted(let _data):
+                if boxed {
+                    buffer.appendInt32(912311057)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
+                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
+                serializeBytes(_data.gB, buffer: buffer, boxed: false)
+                _data.`protocol`.serialize(buffer, true)
+                break
+            case .phoneCallDiscarded(let _data):
+                if boxed {
+                    buffer.appendInt32(1355435489)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    _data.reason!.serialize(buffer, true)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeInt32(_data.duration!, buffer: buffer, boxed: false)
+                }
+                break
+            case .phoneCallEmpty(let _data):
+                if boxed {
+                    buffer.appendInt32(1399245077)
+                }
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                break
+            case .phoneCallRequested(let _data):
+                if boxed {
+                    buffer.appendInt32(347139340)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
+                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
+                serializeBytes(_data.gAHash, buffer: buffer, boxed: false)
+                _data.`protocol`.serialize(buffer, true)
+                break
+            case .phoneCallWaiting(let _data):
+                if boxed {
+                    buffer.appendInt32(-987599081)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.id, buffer: buffer, boxed: false)
+                serializeInt64(_data.accessHash, buffer: buffer, boxed: false)
+                serializeInt32(_data.date, buffer: buffer, boxed: false)
+                serializeInt64(_data.adminId, buffer: buffer, boxed: false)
+                serializeInt64(_data.participantId, buffer: buffer, boxed: false)
+                _data.`protocol`.serialize(buffer, true)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeInt32(_data.receiveDate!, buffer: buffer, boxed: false)
+                }
+                break
+            }
+        }
+
+        static func parse_phoneCall(_ reader: BufferReader) -> PhoneCall? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Int64?
+            _3 = reader.readInt64()
+            var _4: Int32?
+            _4 = reader.readInt32()
+            var _5: Int64?
+            _5 = reader.readInt64()
+            var _6: Int64?
+            _6 = reader.readInt64()
+            var _7: Buffer?
+            _7 = parseBytes(reader)
+            var _8: Int64?
+            _8 = reader.readInt64()
+            var _9: Api.PhoneCallProtocol?
+            if let signature = reader.readInt32() {
+                _9 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
+            }
+            var _10: [Api.PhoneConnection]?
+            if let _ = reader.readInt32() {
+                _10 = Api.parseVector(reader, elementSignature: 0, elementType: Api.PhoneConnection.self)
+            }
+            var _11: Int32?
+            _11 = reader.readInt32()
+            var _12: Api.DataJSON?
+            if Int(_1 ?? 0) & Int(1 << 7) != 0 {
+                if let signature = reader.readInt32() {
+                    _12 = Api.parse(reader, signature: signature) as? Api.DataJSON
+                }
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = _7 != nil
+            let _c8 = _8 != nil
+            let _c9 = _9 != nil
+            let _c10 = _10 != nil
+            let _c11 = _11 != nil
+            let _c12 = (Int(_1 ?? 0) & Int(1 << 7) == 0) || _12 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 && _c12 {
+                return Api.PhoneCall.phoneCall(Cons_phoneCall(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, gAOrB: _7!, keyFingerprint: _8!, protocol: _9!, connections: _10!, startDate: _11!, customParameters: _12))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_phoneCallAccepted(_ reader: BufferReader) -> PhoneCall? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Int64?
+            _3 = reader.readInt64()
+            var _4: Int32?
+            _4 = reader.readInt32()
+            var _5: Int64?
+            _5 = reader.readInt64()
+            var _6: Int64?
+            _6 = reader.readInt64()
+            var _7: Buffer?
+            _7 = parseBytes(reader)
+            var _8: Api.PhoneCallProtocol?
+            if let signature = reader.readInt32() {
+                _8 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = _7 != nil
+            let _c8 = _8 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 {
+                return Api.PhoneCall.phoneCallAccepted(Cons_phoneCallAccepted(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, gB: _7!, protocol: _8!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_phoneCallDiscarded(_ reader: BufferReader) -> PhoneCall? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Api.PhoneCallDiscardReason?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                if let signature = reader.readInt32() {
+                    _3 = Api.parse(reader, signature: signature) as? Api.PhoneCallDiscardReason
+                }
+            }
+            var _4: Int32?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _4 = reader.readInt32()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _4 != nil
+            if _c1 && _c2 && _c3 && _c4 {
+                return Api.PhoneCall.phoneCallDiscarded(Cons_phoneCallDiscarded(flags: _1!, id: _2!, reason: _3, duration: _4))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_phoneCallEmpty(_ reader: BufferReader) -> PhoneCall? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.PhoneCall.phoneCallEmpty(Cons_phoneCallEmpty(id: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_phoneCallRequested(_ reader: BufferReader) -> PhoneCall? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Int64?
+            _3 = reader.readInt64()
+            var _4: Int32?
+            _4 = reader.readInt32()
+            var _5: Int64?
+            _5 = reader.readInt64()
+            var _6: Int64?
+            _6 = reader.readInt64()
+            var _7: Buffer?
+            _7 = parseBytes(reader)
+            var _8: Api.PhoneCallProtocol?
+            if let signature = reader.readInt32() {
+                _8 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = _7 != nil
+            let _c8 = _8 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 {
+                return Api.PhoneCall.phoneCallRequested(Cons_phoneCallRequested(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, gAHash: _7!, protocol: _8!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_phoneCallWaiting(_ reader: BufferReader) -> PhoneCall? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Int64?
+            _3 = reader.readInt64()
+            var _4: Int32?
+            _4 = reader.readInt32()
+            var _5: Int64?
+            _5 = reader.readInt64()
+            var _6: Int64?
+            _6 = reader.readInt64()
+            var _7: Api.PhoneCallProtocol?
+            if let signature = reader.readInt32() {
+                _7 = Api.parse(reader, signature: signature) as? Api.PhoneCallProtocol
+            }
+            var _8: Int32?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _8 = reader.readInt32()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = _7 != nil
+            let _c8 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _8 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 {
+                return Api.PhoneCall.phoneCallWaiting(Cons_phoneCallWaiting(flags: _1!, id: _2!, accessHash: _3!, date: _4!, adminId: _5!, participantId: _6!, protocol: _7!, receiveDate: _8))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
     enum PhoneCallDiscardReason: TypeConstructorDescription {
         class Cons_phoneCallDiscardReasonMigrateConferenceCall: TypeConstructorDescription {
             var slug: String
@@ -1197,546 +1595,6 @@ extension Api {
         }
         static func parse_privacyKeyVoiceMessages(_ reader: BufferReader) -> PrivacyKey? {
             return Api.PrivacyKey.privacyKeyVoiceMessages
-        }
-    }
-}
-extension Api {
-    enum PrivacyRule: TypeConstructorDescription {
-        class Cons_privacyValueAllowChatParticipants: TypeConstructorDescription {
-            var chats: [Int64]
-            init(chats: [Int64]) {
-                self.chats = chats
-            }
-        }
-        class Cons_privacyValueAllowUsers: TypeConstructorDescription {
-            var users: [Int64]
-            init(users: [Int64]) {
-                self.users = users
-            }
-        }
-        class Cons_privacyValueDisallowChatParticipants: TypeConstructorDescription {
-            var chats: [Int64]
-            init(chats: [Int64]) {
-                self.chats = chats
-            }
-        }
-        class Cons_privacyValueDisallowUsers: TypeConstructorDescription {
-            var users: [Int64]
-            init(users: [Int64]) {
-                self.users = users
-            }
-        }
-        case privacyValueAllowAll
-        case privacyValueAllowBots
-        case privacyValueAllowChatParticipants(Cons_privacyValueAllowChatParticipants)
-        case privacyValueAllowCloseFriends
-        case privacyValueAllowContacts
-        case privacyValueAllowPremium
-        case privacyValueAllowUsers(Cons_privacyValueAllowUsers)
-        case privacyValueDisallowAll
-        case privacyValueDisallowBots
-        case privacyValueDisallowChatParticipants(Cons_privacyValueDisallowChatParticipants)
-        case privacyValueDisallowContacts
-        case privacyValueDisallowUsers(Cons_privacyValueDisallowUsers)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .privacyValueAllowAll:
-                if boxed {
-                    buffer.appendInt32(1698855810)
-                }
-                break
-            case .privacyValueAllowBots:
-                if boxed {
-                    buffer.appendInt32(558242653)
-                }
-                break
-            case .privacyValueAllowChatParticipants(let _data):
-                if boxed {
-                    buffer.appendInt32(1796427406)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.chats.count))
-                for item in _data.chats {
-                    serializeInt64(item, buffer: buffer, boxed: false)
-                }
-                break
-            case .privacyValueAllowCloseFriends:
-                if boxed {
-                    buffer.appendInt32(-135735141)
-                }
-                break
-            case .privacyValueAllowContacts:
-                if boxed {
-                    buffer.appendInt32(-123988)
-                }
-                break
-            case .privacyValueAllowPremium:
-                if boxed {
-                    buffer.appendInt32(-320241333)
-                }
-                break
-            case .privacyValueAllowUsers(let _data):
-                if boxed {
-                    buffer.appendInt32(-1198497870)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.users.count))
-                for item in _data.users {
-                    serializeInt64(item, buffer: buffer, boxed: false)
-                }
-                break
-            case .privacyValueDisallowAll:
-                if boxed {
-                    buffer.appendInt32(-1955338397)
-                }
-                break
-            case .privacyValueDisallowBots:
-                if boxed {
-                    buffer.appendInt32(-156895185)
-                }
-                break
-            case .privacyValueDisallowChatParticipants(let _data):
-                if boxed {
-                    buffer.appendInt32(1103656293)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.chats.count))
-                for item in _data.chats {
-                    serializeInt64(item, buffer: buffer, boxed: false)
-                }
-                break
-            case .privacyValueDisallowContacts:
-                if boxed {
-                    buffer.appendInt32(-125240806)
-                }
-                break
-            case .privacyValueDisallowUsers(let _data):
-                if boxed {
-                    buffer.appendInt32(-463335103)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.users.count))
-                for item in _data.users {
-                    serializeInt64(item, buffer: buffer, boxed: false)
-                }
-                break
-            }
-        }
-
-        static func parse_privacyValueAllowAll(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueAllowAll
-        }
-        static func parse_privacyValueAllowBots(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueAllowBots
-        }
-        static func parse_privacyValueAllowChatParticipants(_ reader: BufferReader) -> PrivacyRule? {
-            var _1: [Int64]?
-            if let _ = reader.readInt32() {
-                _1 = Api.parseVector(reader, elementSignature: 570911930, elementType: Int64.self)
-            }
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.PrivacyRule.privacyValueAllowChatParticipants(Cons_privacyValueAllowChatParticipants(chats: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_privacyValueAllowCloseFriends(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueAllowCloseFriends
-        }
-        static func parse_privacyValueAllowContacts(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueAllowContacts
-        }
-        static func parse_privacyValueAllowPremium(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueAllowPremium
-        }
-        static func parse_privacyValueAllowUsers(_ reader: BufferReader) -> PrivacyRule? {
-            var _1: [Int64]?
-            if let _ = reader.readInt32() {
-                _1 = Api.parseVector(reader, elementSignature: 570911930, elementType: Int64.self)
-            }
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.PrivacyRule.privacyValueAllowUsers(Cons_privacyValueAllowUsers(users: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_privacyValueDisallowAll(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueDisallowAll
-        }
-        static func parse_privacyValueDisallowBots(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueDisallowBots
-        }
-        static func parse_privacyValueDisallowChatParticipants(_ reader: BufferReader) -> PrivacyRule? {
-            var _1: [Int64]?
-            if let _ = reader.readInt32() {
-                _1 = Api.parseVector(reader, elementSignature: 570911930, elementType: Int64.self)
-            }
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.PrivacyRule.privacyValueDisallowChatParticipants(Cons_privacyValueDisallowChatParticipants(chats: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_privacyValueDisallowContacts(_ reader: BufferReader) -> PrivacyRule? {
-            return Api.PrivacyRule.privacyValueDisallowContacts
-        }
-        static func parse_privacyValueDisallowUsers(_ reader: BufferReader) -> PrivacyRule? {
-            var _1: [Int64]?
-            if let _ = reader.readInt32() {
-                _1 = Api.parseVector(reader, elementSignature: 570911930, elementType: Int64.self)
-            }
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.PrivacyRule.privacyValueDisallowUsers(Cons_privacyValueDisallowUsers(users: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum ProfileTab: TypeConstructorDescription {
-        case profileTabFiles
-        case profileTabGifs
-        case profileTabGifts
-        case profileTabLinks
-        case profileTabMedia
-        case profileTabMusic
-        case profileTabPosts
-        case profileTabVoice
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .profileTabFiles:
-                if boxed {
-                    buffer.appendInt32(-1422681088)
-                }
-                break
-            case .profileTabGifs:
-                if boxed {
-                    buffer.appendInt32(-1564412267)
-                }
-                break
-            case .profileTabGifts:
-                if boxed {
-                    buffer.appendInt32(1296815210)
-                }
-                break
-            case .profileTabLinks:
-                if boxed {
-                    buffer.appendInt32(-748329831)
-                }
-                break
-            case .profileTabMedia:
-                if boxed {
-                    buffer.appendInt32(1925597525)
-                }
-                break
-            case .profileTabMusic:
-                if boxed {
-                    buffer.appendInt32(-1624780178)
-                }
-                break
-            case .profileTabPosts:
-                if boxed {
-                    buffer.appendInt32(-1181952362)
-                }
-                break
-            case .profileTabVoice:
-                if boxed {
-                    buffer.appendInt32(-461960914)
-                }
-                break
-            }
-        }
-
-        static func parse_profileTabFiles(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabFiles
-        }
-        static func parse_profileTabGifs(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabGifs
-        }
-        static func parse_profileTabGifts(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabGifts
-        }
-        static func parse_profileTabLinks(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabLinks
-        }
-        static func parse_profileTabMedia(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabMedia
-        }
-        static func parse_profileTabMusic(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabMusic
-        }
-        static func parse_profileTabPosts(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabPosts
-        }
-        static func parse_profileTabVoice(_ reader: BufferReader) -> ProfileTab? {
-            return Api.ProfileTab.profileTabVoice
-        }
-    }
-}
-extension Api {
-    enum PublicForward: TypeConstructorDescription {
-        class Cons_publicForwardMessage: TypeConstructorDescription {
-            var message: Api.Message
-            init(message: Api.Message) {
-                self.message = message
-            }
-        }
-        class Cons_publicForwardStory: TypeConstructorDescription {
-            var peer: Api.Peer
-            var story: Api.StoryItem
-            init(peer: Api.Peer, story: Api.StoryItem) {
-                self.peer = peer
-                self.story = story
-            }
-        }
-        case publicForwardMessage(Cons_publicForwardMessage)
-        case publicForwardStory(Cons_publicForwardStory)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .publicForwardMessage(let _data):
-                if boxed {
-                    buffer.appendInt32(32685898)
-                }
-                _data.message.serialize(buffer, true)
-                break
-            case .publicForwardStory(let _data):
-                if boxed {
-                    buffer.appendInt32(-302797360)
-                }
-                _data.peer.serialize(buffer, true)
-                _data.story.serialize(buffer, true)
-                break
-            }
-        }
-
-        static func parse_publicForwardMessage(_ reader: BufferReader) -> PublicForward? {
-            var _1: Api.Message?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.Message
-            }
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.PublicForward.publicForwardMessage(Cons_publicForwardMessage(message: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_publicForwardStory(_ reader: BufferReader) -> PublicForward? {
-            var _1: Api.Peer?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.Peer
-            }
-            var _2: Api.StoryItem?
-            if let signature = reader.readInt32() {
-                _2 = Api.parse(reader, signature: signature) as? Api.StoryItem
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            if _c1 && _c2 {
-                return Api.PublicForward.publicForwardStory(Cons_publicForwardStory(peer: _1!, story: _2!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum QuickReply: TypeConstructorDescription {
-        class Cons_quickReply: TypeConstructorDescription {
-            var shortcutId: Int32
-            var shortcut: String
-            var topMessage: Int32
-            var count: Int32
-            init(shortcutId: Int32, shortcut: String, topMessage: Int32, count: Int32) {
-                self.shortcutId = shortcutId
-                self.shortcut = shortcut
-                self.topMessage = topMessage
-                self.count = count
-            }
-        }
-        case quickReply(Cons_quickReply)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .quickReply(let _data):
-                if boxed {
-                    buffer.appendInt32(110563371)
-                }
-                serializeInt32(_data.shortcutId, buffer: buffer, boxed: false)
-                serializeString(_data.shortcut, buffer: buffer, boxed: false)
-                serializeInt32(_data.topMessage, buffer: buffer, boxed: false)
-                serializeInt32(_data.count, buffer: buffer, boxed: false)
-                break
-            }
-        }
-
-        static func parse_quickReply(_ reader: BufferReader) -> QuickReply? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: String?
-            _2 = parseString(reader)
-            var _3: Int32?
-            _3 = reader.readInt32()
-            var _4: Int32?
-            _4 = reader.readInt32()
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            if _c1 && _c2 && _c3 && _c4 {
-                return Api.QuickReply.quickReply(Cons_quickReply(shortcutId: _1!, shortcut: _2!, topMessage: _3!, count: _4!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum Reaction: TypeConstructorDescription {
-        class Cons_reactionCustomEmoji: TypeConstructorDescription {
-            var documentId: Int64
-            init(documentId: Int64) {
-                self.documentId = documentId
-            }
-        }
-        class Cons_reactionEmoji: TypeConstructorDescription {
-            var emoticon: String
-            init(emoticon: String) {
-                self.emoticon = emoticon
-            }
-        }
-        case reactionCustomEmoji(Cons_reactionCustomEmoji)
-        case reactionEmoji(Cons_reactionEmoji)
-        case reactionEmpty
-        case reactionPaid
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .reactionCustomEmoji(let _data):
-                if boxed {
-                    buffer.appendInt32(-1992950669)
-                }
-                serializeInt64(_data.documentId, buffer: buffer, boxed: false)
-                break
-            case .reactionEmoji(let _data):
-                if boxed {
-                    buffer.appendInt32(455247544)
-                }
-                serializeString(_data.emoticon, buffer: buffer, boxed: false)
-                break
-            case .reactionEmpty:
-                if boxed {
-                    buffer.appendInt32(2046153753)
-                }
-                break
-            case .reactionPaid:
-                if boxed {
-                    buffer.appendInt32(1379771627)
-                }
-                break
-            }
-        }
-
-        static func parse_reactionCustomEmoji(_ reader: BufferReader) -> Reaction? {
-            var _1: Int64?
-            _1 = reader.readInt64()
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.Reaction.reactionCustomEmoji(Cons_reactionCustomEmoji(documentId: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_reactionEmoji(_ reader: BufferReader) -> Reaction? {
-            var _1: String?
-            _1 = parseString(reader)
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.Reaction.reactionEmoji(Cons_reactionEmoji(emoticon: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_reactionEmpty(_ reader: BufferReader) -> Reaction? {
-            return Api.Reaction.reactionEmpty
-        }
-        static func parse_reactionPaid(_ reader: BufferReader) -> Reaction? {
-            return Api.Reaction.reactionPaid
-        }
-    }
-}
-extension Api {
-    enum ReactionCount: TypeConstructorDescription {
-        class Cons_reactionCount: TypeConstructorDescription {
-            var flags: Int32
-            var chosenOrder: Int32?
-            var reaction: Api.Reaction
-            var count: Int32
-            init(flags: Int32, chosenOrder: Int32?, reaction: Api.Reaction, count: Int32) {
-                self.flags = flags
-                self.chosenOrder = chosenOrder
-                self.reaction = reaction
-                self.count = count
-            }
-        }
-        case reactionCount(Cons_reactionCount)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .reactionCount(let _data):
-                if boxed {
-                    buffer.appendInt32(-1546531968)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    serializeInt32(_data.chosenOrder!, buffer: buffer, boxed: false)
-                }
-                _data.reaction.serialize(buffer, true)
-                serializeInt32(_data.count, buffer: buffer, boxed: false)
-                break
-            }
-        }
-
-        static func parse_reactionCount(_ reader: BufferReader) -> ReactionCount? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int32?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                _2 = reader.readInt32()
-            }
-            var _3: Api.Reaction?
-            if let signature = reader.readInt32() {
-                _3 = Api.parse(reader, signature: signature) as? Api.Reaction
-            }
-            var _4: Int32?
-            _4 = reader.readInt32()
-            let _c1 = _1 != nil
-            let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            if _c1 && _c2 && _c3 && _c4 {
-                return Api.ReactionCount.reactionCount(Cons_reactionCount(flags: _1!, chosenOrder: _2, reaction: _3!, count: _4!))
-            }
-            else {
-                return nil
-            }
         }
     }
 }

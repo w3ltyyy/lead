@@ -1,4 +1,397 @@
 extension Api {
+    enum UserStatus: TypeConstructorDescription {
+        class Cons_userStatusLastMonth: TypeConstructorDescription {
+            var flags: Int32
+            init(flags: Int32) {
+                self.flags = flags
+            }
+        }
+        class Cons_userStatusLastWeek: TypeConstructorDescription {
+            var flags: Int32
+            init(flags: Int32) {
+                self.flags = flags
+            }
+        }
+        class Cons_userStatusOffline: TypeConstructorDescription {
+            var wasOnline: Int32
+            init(wasOnline: Int32) {
+                self.wasOnline = wasOnline
+            }
+        }
+        class Cons_userStatusOnline: TypeConstructorDescription {
+            var expires: Int32
+            init(expires: Int32) {
+                self.expires = expires
+            }
+        }
+        class Cons_userStatusRecently: TypeConstructorDescription {
+            var flags: Int32
+            init(flags: Int32) {
+                self.flags = flags
+            }
+        }
+        case userStatusEmpty
+        case userStatusLastMonth(Cons_userStatusLastMonth)
+        case userStatusLastWeek(Cons_userStatusLastWeek)
+        case userStatusOffline(Cons_userStatusOffline)
+        case userStatusOnline(Cons_userStatusOnline)
+        case userStatusRecently(Cons_userStatusRecently)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .userStatusEmpty:
+                if boxed {
+                    buffer.appendInt32(164646985)
+                }
+                break
+            case .userStatusLastMonth(let _data):
+                if boxed {
+                    buffer.appendInt32(1703516023)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                break
+            case .userStatusLastWeek(let _data):
+                if boxed {
+                    buffer.appendInt32(1410997530)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                break
+            case .userStatusOffline(let _data):
+                if boxed {
+                    buffer.appendInt32(9203775)
+                }
+                serializeInt32(_data.wasOnline, buffer: buffer, boxed: false)
+                break
+            case .userStatusOnline(let _data):
+                if boxed {
+                    buffer.appendInt32(-306628279)
+                }
+                serializeInt32(_data.expires, buffer: buffer, boxed: false)
+                break
+            case .userStatusRecently(let _data):
+                if boxed {
+                    buffer.appendInt32(2065268168)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                break
+            }
+        }
+
+        static func parse_userStatusEmpty(_ reader: BufferReader) -> UserStatus? {
+            return Api.UserStatus.userStatusEmpty
+        }
+        static func parse_userStatusLastMonth(_ reader: BufferReader) -> UserStatus? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.UserStatus.userStatusLastMonth(Cons_userStatusLastMonth(flags: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_userStatusLastWeek(_ reader: BufferReader) -> UserStatus? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.UserStatus.userStatusLastWeek(Cons_userStatusLastWeek(flags: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_userStatusOffline(_ reader: BufferReader) -> UserStatus? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.UserStatus.userStatusOffline(Cons_userStatusOffline(wasOnline: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_userStatusOnline(_ reader: BufferReader) -> UserStatus? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.UserStatus.userStatusOnline(Cons_userStatusOnline(expires: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_userStatusRecently(_ reader: BufferReader) -> UserStatus? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.UserStatus.userStatusRecently(Cons_userStatusRecently(flags: _1!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
+    enum UserWallet: TypeConstructorDescription {
+        class Cons_userWallet: TypeConstructorDescription {
+            var flags: Int32
+            var address: String
+            var balance: Int64
+            var publicKey: Buffer?
+            var stateInit: Buffer?
+            init(flags: Int32, address: String, balance: Int64, publicKey: Buffer?, stateInit: Buffer?) {
+                self.flags = flags
+                self.address = address
+                self.balance = balance
+                self.publicKey = publicKey
+                self.stateInit = stateInit
+            }
+        }
+        case userWallet(Cons_userWallet)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .userWallet(let _data):
+                if boxed {
+                    buffer.appendInt32(1162684215)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.address, buffer: buffer, boxed: false)
+                serializeInt64(_data.balance, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeBytes(_data.publicKey!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeBytes(_data.stateInit!, buffer: buffer, boxed: false)
+                }
+                break
+            }
+        }
+
+        static func parse_userWallet(_ reader: BufferReader) -> UserWallet? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            var _3: Int64?
+            _3 = reader.readInt64()
+            var _4: Buffer?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _4 = parseBytes(reader)
+            }
+            var _5: Buffer?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _5 = parseBytes(reader)
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _4 != nil
+            let _c5 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _5 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 {
+                return Api.UserWallet.userWallet(Cons_userWallet(flags: _1!, address: _2!, balance: _3!, publicKey: _4, stateInit: _5))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
+    enum Username: TypeConstructorDescription {
+        class Cons_username: TypeConstructorDescription {
+            var flags: Int32
+            var username: String
+            init(flags: Int32, username: String) {
+                self.flags = flags
+                self.username = username
+            }
+        }
+        case username(Cons_username)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .username(let _data):
+                if boxed {
+                    buffer.appendInt32(-1274595769)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.username, buffer: buffer, boxed: false)
+                break
+            }
+        }
+
+        static func parse_username(_ reader: BufferReader) -> Username? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            if _c1 && _c2 {
+                return Api.Username.username(Cons_username(flags: _1!, username: _2!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
+    enum VideoSize: TypeConstructorDescription {
+        class Cons_videoSize: TypeConstructorDescription {
+            var flags: Int32
+            var type: String
+            var w: Int32
+            var h: Int32
+            var size: Int32
+            var videoStartTs: Double?
+            init(flags: Int32, type: String, w: Int32, h: Int32, size: Int32, videoStartTs: Double?) {
+                self.flags = flags
+                self.type = type
+                self.w = w
+                self.h = h
+                self.size = size
+                self.videoStartTs = videoStartTs
+            }
+        }
+        class Cons_videoSizeEmojiMarkup: TypeConstructorDescription {
+            var emojiId: Int64
+            var backgroundColors: [Int32]
+            init(emojiId: Int64, backgroundColors: [Int32]) {
+                self.emojiId = emojiId
+                self.backgroundColors = backgroundColors
+            }
+        }
+        class Cons_videoSizeStickerMarkup: TypeConstructorDescription {
+            var stickerset: Api.InputStickerSet
+            var stickerId: Int64
+            var backgroundColors: [Int32]
+            init(stickerset: Api.InputStickerSet, stickerId: Int64, backgroundColors: [Int32]) {
+                self.stickerset = stickerset
+                self.stickerId = stickerId
+                self.backgroundColors = backgroundColors
+            }
+        }
+        case videoSize(Cons_videoSize)
+        case videoSizeEmojiMarkup(Cons_videoSizeEmojiMarkup)
+        case videoSizeStickerMarkup(Cons_videoSizeStickerMarkup)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .videoSize(let _data):
+                if boxed {
+                    buffer.appendInt32(-567037804)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.type, buffer: buffer, boxed: false)
+                serializeInt32(_data.w, buffer: buffer, boxed: false)
+                serializeInt32(_data.h, buffer: buffer, boxed: false)
+                serializeInt32(_data.size, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeDouble(_data.videoStartTs!, buffer: buffer, boxed: false)
+                }
+                break
+            case .videoSizeEmojiMarkup(let _data):
+                if boxed {
+                    buffer.appendInt32(-128171716)
+                }
+                serializeInt64(_data.emojiId, buffer: buffer, boxed: false)
+                buffer.appendInt32(481674261)
+                buffer.appendInt32(Int32(_data.backgroundColors.count))
+                for item in _data.backgroundColors {
+                    serializeInt32(item, buffer: buffer, boxed: false)
+                }
+                break
+            case .videoSizeStickerMarkup(let _data):
+                if boxed {
+                    buffer.appendInt32(228623102)
+                }
+                _data.stickerset.serialize(buffer, true)
+                serializeInt64(_data.stickerId, buffer: buffer, boxed: false)
+                buffer.appendInt32(481674261)
+                buffer.appendInt32(Int32(_data.backgroundColors.count))
+                for item in _data.backgroundColors {
+                    serializeInt32(item, buffer: buffer, boxed: false)
+                }
+                break
+            }
+        }
+
+        static func parse_videoSize(_ reader: BufferReader) -> VideoSize? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            var _3: Int32?
+            _3 = reader.readInt32()
+            var _4: Int32?
+            _4 = reader.readInt32()
+            var _5: Int32?
+            _5 = reader.readInt32()
+            var _6: Double?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _6 = reader.readDouble()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _6 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 {
+                return Api.VideoSize.videoSize(Cons_videoSize(flags: _1!, type: _2!, w: _3!, h: _4!, size: _5!, videoStartTs: _6))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_videoSizeEmojiMarkup(_ reader: BufferReader) -> VideoSize? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            var _2: [Int32]?
+            if let _ = reader.readInt32() {
+                _2 = Api.parseVector(reader, elementSignature: -1471112230, elementType: Int32.self)
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            if _c1 && _c2 {
+                return Api.VideoSize.videoSizeEmojiMarkup(Cons_videoSizeEmojiMarkup(emojiId: _1!, backgroundColors: _2!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_videoSizeStickerMarkup(_ reader: BufferReader) -> VideoSize? {
+            var _1: Api.InputStickerSet?
+            if let signature = reader.readInt32() {
+                _1 = Api.parse(reader, signature: signature) as? Api.InputStickerSet
+            }
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: [Int32]?
+            if let _ = reader.readInt32() {
+                _3 = Api.parseVector(reader, elementSignature: -1471112230, elementType: Int32.self)
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            if _c1 && _c2 && _c3 {
+                return Api.VideoSize.videoSizeStickerMarkup(Cons_videoSizeStickerMarkup(stickerset: _1!, stickerId: _2!, backgroundColors: _3!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
     enum WallPaper: TypeConstructorDescription {
         class Cons_wallPaper: TypeConstructorDescription {
             var id: Int64
@@ -217,6 +610,405 @@ extension Api {
     }
 }
 extension Api {
+    enum WalletOnchainGiftAction: TypeConstructorDescription {
+        class Cons_walletOnchainGiftActionChangePrice: TypeConstructorDescription {
+            var flags: Int32
+            var oldPrice: Int64?
+            var newPrice: Int64
+            init(flags: Int32, oldPrice: Int64?, newPrice: Int64) {
+                self.flags = flags
+                self.oldPrice = oldPrice
+                self.newPrice = newPrice
+            }
+        }
+        class Cons_walletOnchainGiftActionOfferAccept: TypeConstructorDescription {
+            var flags: Int32
+            var offerAddress: String
+            var counterpartyAddress: String
+            var price: Int64
+            var serviceFee: Int64
+            init(flags: Int32, offerAddress: String, counterpartyAddress: String, price: Int64, serviceFee: Int64) {
+                self.flags = flags
+                self.offerAddress = offerAddress
+                self.counterpartyAddress = counterpartyAddress
+                self.price = price
+                self.serviceFee = serviceFee
+            }
+        }
+        class Cons_walletOnchainGiftActionOfferCancel: TypeConstructorDescription {
+            var flags: Int32
+            var offerAddress: String
+            var counterpartyAddress: String?
+            var price: Int64?
+            var refundAmount: Int64
+            var fine: Int64?
+            init(flags: Int32, offerAddress: String, counterpartyAddress: String?, price: Int64?, refundAmount: Int64, fine: Int64?) {
+                self.flags = flags
+                self.offerAddress = offerAddress
+                self.counterpartyAddress = counterpartyAddress
+                self.price = price
+                self.refundAmount = refundAmount
+                self.fine = fine
+            }
+        }
+        class Cons_walletOnchainGiftActionOfferCreate: TypeConstructorDescription {
+            var flags: Int32
+            var offerAddress: String
+            var counterpartyAddress: String?
+            var price: Int64
+            var amount: Int64
+            var serviceFee: Int64
+            var expiresAt: Int32?
+            init(flags: Int32, offerAddress: String, counterpartyAddress: String?, price: Int64, amount: Int64, serviceFee: Int64, expiresAt: Int32?) {
+                self.flags = flags
+                self.offerAddress = offerAddress
+                self.counterpartyAddress = counterpartyAddress
+                self.price = price
+                self.amount = amount
+                self.serviceFee = serviceFee
+                self.expiresAt = expiresAt
+            }
+        }
+        class Cons_walletOnchainGiftActionOfferDecline: TypeConstructorDescription {
+            var flags: Int32
+            var offerAddress: String
+            var counterpartyAddress: String?
+            var price: Int64?
+            var refundAmount: Int64
+            init(flags: Int32, offerAddress: String, counterpartyAddress: String?, price: Int64?, refundAmount: Int64) {
+                self.flags = flags
+                self.offerAddress = offerAddress
+                self.counterpartyAddress = counterpartyAddress
+                self.price = price
+                self.refundAmount = refundAmount
+            }
+        }
+        class Cons_walletOnchainGiftActionOfferExpire: TypeConstructorDescription {
+            var flags: Int32
+            var offerAddress: String
+            var counterpartyAddress: String?
+            var price: Int64?
+            var refundAmount: Int64
+            init(flags: Int32, offerAddress: String, counterpartyAddress: String?, price: Int64?, refundAmount: Int64) {
+                self.flags = flags
+                self.offerAddress = offerAddress
+                self.counterpartyAddress = counterpartyAddress
+                self.price = price
+                self.refundAmount = refundAmount
+            }
+        }
+        case walletOnchainGiftActionBuy
+        case walletOnchainGiftActionChangePrice(Cons_walletOnchainGiftActionChangePrice)
+        case walletOnchainGiftActionDelist
+        case walletOnchainGiftActionOfferAccept(Cons_walletOnchainGiftActionOfferAccept)
+        case walletOnchainGiftActionOfferCancel(Cons_walletOnchainGiftActionOfferCancel)
+        case walletOnchainGiftActionOfferCreate(Cons_walletOnchainGiftActionOfferCreate)
+        case walletOnchainGiftActionOfferDecline(Cons_walletOnchainGiftActionOfferDecline)
+        case walletOnchainGiftActionOfferExpire(Cons_walletOnchainGiftActionOfferExpire)
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .walletOnchainGiftActionBuy:
+                if boxed {
+                    buffer.appendInt32(-114117331)
+                }
+                break
+            case .walletOnchainGiftActionChangePrice(let _data):
+                if boxed {
+                    buffer.appendInt32(1208637885)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeInt64(_data.oldPrice!, buffer: buffer, boxed: false)
+                }
+                serializeInt64(_data.newPrice, buffer: buffer, boxed: false)
+                break
+            case .walletOnchainGiftActionDelist:
+                if boxed {
+                    buffer.appendInt32(-1710739570)
+                }
+                break
+            case .walletOnchainGiftActionOfferAccept(let _data):
+                if boxed {
+                    buffer.appendInt32(-187298232)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.offerAddress, buffer: buffer, boxed: false)
+                serializeString(_data.counterpartyAddress, buffer: buffer, boxed: false)
+                serializeInt64(_data.price, buffer: buffer, boxed: false)
+                serializeInt64(_data.serviceFee, buffer: buffer, boxed: false)
+                break
+            case .walletOnchainGiftActionOfferCancel(let _data):
+                if boxed {
+                    buffer.appendInt32(1707653005)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.offerAddress, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeString(_data.counterpartyAddress!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeInt64(_data.price!, buffer: buffer, boxed: false)
+                }
+                serializeInt64(_data.refundAmount, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 2) != 0 {
+                    serializeInt64(_data.fine!, buffer: buffer, boxed: false)
+                }
+                break
+            case .walletOnchainGiftActionOfferCreate(let _data):
+                if boxed {
+                    buffer.appendInt32(-451948018)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.offerAddress, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeString(_data.counterpartyAddress!, buffer: buffer, boxed: false)
+                }
+                serializeInt64(_data.price, buffer: buffer, boxed: false)
+                serializeInt64(_data.amount, buffer: buffer, boxed: false)
+                serializeInt64(_data.serviceFee, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeInt32(_data.expiresAt!, buffer: buffer, boxed: false)
+                }
+                break
+            case .walletOnchainGiftActionOfferDecline(let _data):
+                if boxed {
+                    buffer.appendInt32(-978823956)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.offerAddress, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeString(_data.counterpartyAddress!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeInt64(_data.price!, buffer: buffer, boxed: false)
+                }
+                serializeInt64(_data.refundAmount, buffer: buffer, boxed: false)
+                break
+            case .walletOnchainGiftActionOfferExpire(let _data):
+                if boxed {
+                    buffer.appendInt32(-628781360)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeString(_data.offerAddress, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeString(_data.counterpartyAddress!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeInt64(_data.price!, buffer: buffer, boxed: false)
+                }
+                serializeInt64(_data.refundAmount, buffer: buffer, boxed: false)
+                break
+            }
+        }
+
+        static func parse_walletOnchainGiftActionBuy(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            return Api.WalletOnchainGiftAction.walletOnchainGiftActionBuy
+        }
+        static func parse_walletOnchainGiftActionChangePrice(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _2 = reader.readInt64()
+            }
+            var _3: Int64?
+            _3 = reader.readInt64()
+            let _c1 = _1 != nil
+            let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
+            let _c3 = _3 != nil
+            if _c1 && _c2 && _c3 {
+                return Api.WalletOnchainGiftAction.walletOnchainGiftActionChangePrice(Cons_walletOnchainGiftActionChangePrice(flags: _1!, oldPrice: _2, newPrice: _3!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_walletOnchainGiftActionDelist(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            return Api.WalletOnchainGiftAction.walletOnchainGiftActionDelist
+        }
+        static func parse_walletOnchainGiftActionOfferAccept(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            var _3: String?
+            _3 = parseString(reader)
+            var _4: Int64?
+            _4 = reader.readInt64()
+            var _5: Int64?
+            _5 = reader.readInt64()
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 {
+                return Api.WalletOnchainGiftAction.walletOnchainGiftActionOfferAccept(Cons_walletOnchainGiftActionOfferAccept(flags: _1!, offerAddress: _2!, counterpartyAddress: _3!, price: _4!, serviceFee: _5!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_walletOnchainGiftActionOfferCancel(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            var _3: String?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _3 = parseString(reader)
+            }
+            var _4: Int64?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _4 = reader.readInt64()
+            }
+            var _5: Int64?
+            _5 = reader.readInt64()
+            var _6: Int64?
+            if Int(_1 ?? 0) & Int(1 << 2) != 0 {
+                _6 = reader.readInt64()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = (Int(_1 ?? 0) & Int(1 << 2) == 0) || _6 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 {
+                return Api.WalletOnchainGiftAction.walletOnchainGiftActionOfferCancel(Cons_walletOnchainGiftActionOfferCancel(flags: _1!, offerAddress: _2!, counterpartyAddress: _3, price: _4, refundAmount: _5!, fine: _6))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_walletOnchainGiftActionOfferCreate(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            var _3: String?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _3 = parseString(reader)
+            }
+            var _4: Int64?
+            _4 = reader.readInt64()
+            var _5: Int64?
+            _5 = reader.readInt64()
+            var _6: Int64?
+            _6 = reader.readInt64()
+            var _7: Int32?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _7 = reader.readInt32()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = _6 != nil
+            let _c7 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _7 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 {
+                return Api.WalletOnchainGiftAction.walletOnchainGiftActionOfferCreate(Cons_walletOnchainGiftActionOfferCreate(flags: _1!, offerAddress: _2!, counterpartyAddress: _3, price: _4!, amount: _5!, serviceFee: _6!, expiresAt: _7))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_walletOnchainGiftActionOfferDecline(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            var _3: String?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _3 = parseString(reader)
+            }
+            var _4: Int64?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _4 = reader.readInt64()
+            }
+            var _5: Int64?
+            _5 = reader.readInt64()
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _4 != nil
+            let _c5 = _5 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 {
+                return Api.WalletOnchainGiftAction.walletOnchainGiftActionOfferDecline(Cons_walletOnchainGiftActionOfferDecline(flags: _1!, offerAddress: _2!, counterpartyAddress: _3, price: _4, refundAmount: _5!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_walletOnchainGiftActionOfferExpire(_ reader: BufferReader) -> WalletOnchainGiftAction? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: String?
+            _2 = parseString(reader)
+            var _3: String?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _3 = parseString(reader)
+            }
+            var _4: Int64?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _4 = reader.readInt64()
+            }
+            var _5: Int64?
+            _5 = reader.readInt64()
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _4 != nil
+            let _c5 = _5 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 {
+                return Api.WalletOnchainGiftAction.walletOnchainGiftActionOfferExpire(Cons_walletOnchainGiftActionOfferExpire(flags: _1!, offerAddress: _2!, counterpartyAddress: _3, price: _4, refundAmount: _5!))
+            }
+            else {
+                return nil
+            }
+        }
+    }
+}
+extension Api {
+    enum WalletStakingAction: TypeConstructorDescription {
+        case walletStakingActionDeposit
+        case walletStakingActionWithdraw
+        case walletStakingActionWithdrawPending
+
+        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
+            switch self {
+            case .walletStakingActionDeposit:
+                if boxed {
+                    buffer.appendInt32(1438248251)
+                }
+                break
+            case .walletStakingActionWithdraw:
+                if boxed {
+                    buffer.appendInt32(253279603)
+                }
+                break
+            case .walletStakingActionWithdrawPending:
+                if boxed {
+                    buffer.appendInt32(887385256)
+                }
+                break
+            }
+        }
+
+        static func parse_walletStakingActionDeposit(_ reader: BufferReader) -> WalletStakingAction? {
+            return Api.WalletStakingAction.walletStakingActionDeposit
+        }
+        static func parse_walletStakingActionWithdraw(_ reader: BufferReader) -> WalletStakingAction? {
+            return Api.WalletStakingAction.walletStakingActionWithdraw
+        }
+        static func parse_walletStakingActionWithdrawPending(_ reader: BufferReader) -> WalletStakingAction? {
+            return Api.WalletStakingAction.walletStakingActionWithdrawPending
+        }
+    }
+}
+extension Api {
     enum WalletState: TypeConstructorDescription {
         class Cons_walletState: TypeConstructorDescription {
             var flags: Int32
@@ -414,6 +1206,12 @@ extension Api {
                 self.domain = domain
             }
         }
+        class Cons_walletTransactionPeerOnchainGift: TypeConstructorDescription {
+            var action: Api.WalletOnchainGiftAction
+            init(action: Api.WalletOnchainGiftAction) {
+                self.action = action
+            }
+        }
         class Cons_walletTransactionPeerOnramp: TypeConstructorDescription {
             var flags: Int32
             var address: String
@@ -424,6 +1222,12 @@ extension Api {
                 self.address = address
                 self.domain = domain
                 self.providerName = providerName
+            }
+        }
+        class Cons_walletTransactionPeerStaking: TypeConstructorDescription {
+            var action: Api.WalletStakingAction
+            init(action: Api.WalletStakingAction) {
+                self.action = action
             }
         }
         class Cons_walletTransactionPeerTelegramGift: TypeConstructorDescription {
@@ -446,7 +1250,9 @@ extension Api {
         }
         case walletTransactionPeerAddress(Cons_walletTransactionPeerAddress)
         case walletTransactionPeerChannel(Cons_walletTransactionPeerChannel)
+        case walletTransactionPeerOnchainGift(Cons_walletTransactionPeerOnchainGift)
         case walletTransactionPeerOnramp(Cons_walletTransactionPeerOnramp)
+        case walletTransactionPeerStaking(Cons_walletTransactionPeerStaking)
         case walletTransactionPeerTelegramGift(Cons_walletTransactionPeerTelegramGift)
         case walletTransactionPeerUnsupported
         case walletTransactionPeerUser(Cons_walletTransactionPeerUser)
@@ -474,6 +1280,12 @@ extension Api {
                     serializeString(_data.domain!, buffer: buffer, boxed: false)
                 }
                 break
+            case .walletTransactionPeerOnchainGift(let _data):
+                if boxed {
+                    buffer.appendInt32(1257549816)
+                }
+                _data.action.serialize(buffer, true)
+                break
             case .walletTransactionPeerOnramp(let _data):
                 if boxed {
                     buffer.appendInt32(-443213714)
@@ -484,6 +1296,12 @@ extension Api {
                     serializeString(_data.domain!, buffer: buffer, boxed: false)
                 }
                 serializeString(_data.providerName, buffer: buffer, boxed: false)
+                break
+            case .walletTransactionPeerStaking(let _data):
+                if boxed {
+                    buffer.appendInt32(-1619557385)
+                }
+                _data.action.serialize(buffer, true)
                 break
             case .walletTransactionPeerTelegramGift(let _data):
                 if boxed {
@@ -551,6 +1369,19 @@ extension Api {
                 return nil
             }
         }
+        static func parse_walletTransactionPeerOnchainGift(_ reader: BufferReader) -> WalletTransactionPeer? {
+            var _1: Api.WalletOnchainGiftAction?
+            if let signature = reader.readInt32() {
+                _1 = Api.parse(reader, signature: signature) as? Api.WalletOnchainGiftAction
+            }
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.WalletTransactionPeer.walletTransactionPeerOnchainGift(Cons_walletTransactionPeerOnchainGift(action: _1!))
+            }
+            else {
+                return nil
+            }
+        }
         static func parse_walletTransactionPeerOnramp(_ reader: BufferReader) -> WalletTransactionPeer? {
             var _1: Int32?
             _1 = reader.readInt32()
@@ -568,6 +1399,19 @@ extension Api {
             let _c4 = _4 != nil
             if _c1 && _c2 && _c3 && _c4 {
                 return Api.WalletTransactionPeer.walletTransactionPeerOnramp(Cons_walletTransactionPeerOnramp(flags: _1!, address: _2!, domain: _3, providerName: _4!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_walletTransactionPeerStaking(_ reader: BufferReader) -> WalletTransactionPeer? {
+            var _1: Api.WalletStakingAction?
+            if let signature = reader.readInt32() {
+                _1 = Api.parse(reader, signature: signature) as? Api.WalletStakingAction
+            }
+            let _c1 = _1 != nil
+            if _c1 {
+                return Api.WalletTransactionPeer.walletTransactionPeerStaking(Cons_walletTransactionPeerStaking(action: _1!))
             }
             else {
                 return nil
@@ -778,1007 +1622,6 @@ extension Api {
             let _c5 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _5 != nil
             if _c1 && _c2 && _c3 && _c4 && _c5 {
                 return Api.WebDomainException.webDomainException(Cons_webDomainException(flags: _1!, domain: _2!, url: _3!, title: _4!, favicon: _5))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum WebPage: TypeConstructorDescription {
-        class Cons_webPage: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var url: String
-            var displayUrl: String
-            var hash: Int32
-            var type: String?
-            var siteName: String?
-            var title: String?
-            var description: String?
-            var photo: Api.Photo?
-            var embedUrl: String?
-            var embedType: String?
-            var embedWidth: Int32?
-            var embedHeight: Int32?
-            var duration: Int32?
-            var author: String?
-            var document: Api.Document?
-            var cachedPage: Api.Page?
-            var attributes: [Api.WebPageAttribute]?
-            init(flags: Int32, id: Int64, url: String, displayUrl: String, hash: Int32, type: String?, siteName: String?, title: String?, description: String?, photo: Api.Photo?, embedUrl: String?, embedType: String?, embedWidth: Int32?, embedHeight: Int32?, duration: Int32?, author: String?, document: Api.Document?, cachedPage: Api.Page?, attributes: [Api.WebPageAttribute]?) {
-                self.flags = flags
-                self.id = id
-                self.url = url
-                self.displayUrl = displayUrl
-                self.hash = hash
-                self.type = type
-                self.siteName = siteName
-                self.title = title
-                self.description = description
-                self.photo = photo
-                self.embedUrl = embedUrl
-                self.embedType = embedType
-                self.embedWidth = embedWidth
-                self.embedHeight = embedHeight
-                self.duration = duration
-                self.author = author
-                self.document = document
-                self.cachedPage = cachedPage
-                self.attributes = attributes
-            }
-        }
-        class Cons_webPageEmpty: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var url: String?
-            init(flags: Int32, id: Int64, url: String?) {
-                self.flags = flags
-                self.id = id
-                self.url = url
-            }
-        }
-        class Cons_webPageNotModified: TypeConstructorDescription {
-            var flags: Int32
-            var cachedPageViews: Int32?
-            init(flags: Int32, cachedPageViews: Int32?) {
-                self.flags = flags
-                self.cachedPageViews = cachedPageViews
-            }
-        }
-        class Cons_webPagePending: TypeConstructorDescription {
-            var flags: Int32
-            var id: Int64
-            var url: String?
-            var date: Int32
-            init(flags: Int32, id: Int64, url: String?, date: Int32) {
-                self.flags = flags
-                self.id = id
-                self.url = url
-                self.date = date
-            }
-        }
-        case webPage(Cons_webPage)
-        case webPageEmpty(Cons_webPageEmpty)
-        case webPageNotModified(Cons_webPageNotModified)
-        case webPagePending(Cons_webPagePending)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .webPage(let _data):
-                if boxed {
-                    buffer.appendInt32(-392411726)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                serializeString(_data.url, buffer: buffer, boxed: false)
-                serializeString(_data.displayUrl, buffer: buffer, boxed: false)
-                serializeInt32(_data.hash, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    serializeString(_data.type!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 1) != 0 {
-                    serializeString(_data.siteName!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 2) != 0 {
-                    serializeString(_data.title!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 3) != 0 {
-                    serializeString(_data.description!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 4) != 0 {
-                    _data.photo!.serialize(buffer, true)
-                }
-                if Int(_data.flags) & Int(1 << 5) != 0 {
-                    serializeString(_data.embedUrl!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 5) != 0 {
-                    serializeString(_data.embedType!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 6) != 0 {
-                    serializeInt32(_data.embedWidth!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 6) != 0 {
-                    serializeInt32(_data.embedHeight!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 7) != 0 {
-                    serializeInt32(_data.duration!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 8) != 0 {
-                    serializeString(_data.author!, buffer: buffer, boxed: false)
-                }
-                if Int(_data.flags) & Int(1 << 9) != 0 {
-                    _data.document!.serialize(buffer, true)
-                }
-                if Int(_data.flags) & Int(1 << 10) != 0 {
-                    _data.cachedPage!.serialize(buffer, true)
-                }
-                if Int(_data.flags) & Int(1 << 12) != 0 {
-                    buffer.appendInt32(481674261)
-                    buffer.appendInt32(Int32(_data.attributes!.count))
-                    for item in _data.attributes! {
-                        item.serialize(buffer, true)
-                    }
-                }
-                break
-            case .webPageEmpty(let _data):
-                if boxed {
-                    buffer.appendInt32(555358088)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    serializeString(_data.url!, buffer: buffer, boxed: false)
-                }
-                break
-            case .webPageNotModified(let _data):
-                if boxed {
-                    buffer.appendInt32(1930545681)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    serializeInt32(_data.cachedPageViews!, buffer: buffer, boxed: false)
-                }
-                break
-            case .webPagePending(let _data):
-                if boxed {
-                    buffer.appendInt32(-1328464313)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.id, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    serializeString(_data.url!, buffer: buffer, boxed: false)
-                }
-                serializeInt32(_data.date, buffer: buffer, boxed: false)
-                break
-            }
-        }
-
-        static func parse_webPage(_ reader: BufferReader) -> WebPage? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: String?
-            _3 = parseString(reader)
-            var _4: String?
-            _4 = parseString(reader)
-            var _5: Int32?
-            _5 = reader.readInt32()
-            var _6: String?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                _6 = parseString(reader)
-            }
-            var _7: String?
-            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
-                _7 = parseString(reader)
-            }
-            var _8: String?
-            if Int(_1 ?? 0) & Int(1 << 2) != 0 {
-                _8 = parseString(reader)
-            }
-            var _9: String?
-            if Int(_1 ?? 0) & Int(1 << 3) != 0 {
-                _9 = parseString(reader)
-            }
-            var _10: Api.Photo?
-            if Int(_1 ?? 0) & Int(1 << 4) != 0 {
-                if let signature = reader.readInt32() {
-                    _10 = Api.parse(reader, signature: signature) as? Api.Photo
-                }
-            }
-            var _11: String?
-            if Int(_1 ?? 0) & Int(1 << 5) != 0 {
-                _11 = parseString(reader)
-            }
-            var _12: String?
-            if Int(_1 ?? 0) & Int(1 << 5) != 0 {
-                _12 = parseString(reader)
-            }
-            var _13: Int32?
-            if Int(_1 ?? 0) & Int(1 << 6) != 0 {
-                _13 = reader.readInt32()
-            }
-            var _14: Int32?
-            if Int(_1 ?? 0) & Int(1 << 6) != 0 {
-                _14 = reader.readInt32()
-            }
-            var _15: Int32?
-            if Int(_1 ?? 0) & Int(1 << 7) != 0 {
-                _15 = reader.readInt32()
-            }
-            var _16: String?
-            if Int(_1 ?? 0) & Int(1 << 8) != 0 {
-                _16 = parseString(reader)
-            }
-            var _17: Api.Document?
-            if Int(_1 ?? 0) & Int(1 << 9) != 0 {
-                if let signature = reader.readInt32() {
-                    _17 = Api.parse(reader, signature: signature) as? Api.Document
-                }
-            }
-            var _18: Api.Page?
-            if Int(_1 ?? 0) & Int(1 << 10) != 0 {
-                if let signature = reader.readInt32() {
-                    _18 = Api.parse(reader, signature: signature) as? Api.Page
-                }
-            }
-            var _19: [Api.WebPageAttribute]?
-            if Int(_1 ?? 0) & Int(1 << 12) != 0 {
-                if let _ = reader.readInt32() {
-                    _19 = Api.parseVector(reader, elementSignature: 0, elementType: Api.WebPageAttribute.self)
-                }
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _6 != nil
-            let _c7 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _7 != nil
-            let _c8 = (Int(_1 ?? 0) & Int(1 << 2) == 0) || _8 != nil
-            let _c9 = (Int(_1 ?? 0) & Int(1 << 3) == 0) || _9 != nil
-            let _c10 = (Int(_1 ?? 0) & Int(1 << 4) == 0) || _10 != nil
-            let _c11 = (Int(_1 ?? 0) & Int(1 << 5) == 0) || _11 != nil
-            let _c12 = (Int(_1 ?? 0) & Int(1 << 5) == 0) || _12 != nil
-            let _c13 = (Int(_1 ?? 0) & Int(1 << 6) == 0) || _13 != nil
-            let _c14 = (Int(_1 ?? 0) & Int(1 << 6) == 0) || _14 != nil
-            let _c15 = (Int(_1 ?? 0) & Int(1 << 7) == 0) || _15 != nil
-            let _c16 = (Int(_1 ?? 0) & Int(1 << 8) == 0) || _16 != nil
-            let _c17 = (Int(_1 ?? 0) & Int(1 << 9) == 0) || _17 != nil
-            let _c18 = (Int(_1 ?? 0) & Int(1 << 10) == 0) || _18 != nil
-            let _c19 = (Int(_1 ?? 0) & Int(1 << 12) == 0) || _19 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 && _c7 && _c8 && _c9 && _c10 && _c11 && _c12 && _c13 && _c14 && _c15 && _c16 && _c17 && _c18 && _c19 {
-                return Api.WebPage.webPage(Cons_webPage(flags: _1!, id: _2!, url: _3!, displayUrl: _4!, hash: _5!, type: _6, siteName: _7, title: _8, description: _9, photo: _10, embedUrl: _11, embedType: _12, embedWidth: _13, embedHeight: _14, duration: _15, author: _16, document: _17, cachedPage: _18, attributes: _19))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageEmpty(_ reader: BufferReader) -> WebPage? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: String?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                _3 = parseString(reader)
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
-            if _c1 && _c2 && _c3 {
-                return Api.WebPage.webPageEmpty(Cons_webPageEmpty(flags: _1!, id: _2!, url: _3))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageNotModified(_ reader: BufferReader) -> WebPage? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int32?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                _2 = reader.readInt32()
-            }
-            let _c1 = _1 != nil
-            let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
-            if _c1 && _c2 {
-                return Api.WebPage.webPageNotModified(Cons_webPageNotModified(flags: _1!, cachedPageViews: _2))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPagePending(_ reader: BufferReader) -> WebPage? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: String?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                _3 = parseString(reader)
-            }
-            var _4: Int32?
-            _4 = reader.readInt32()
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
-            let _c4 = _4 != nil
-            if _c1 && _c2 && _c3 && _c4 {
-                return Api.WebPage.webPagePending(Cons_webPagePending(flags: _1!, id: _2!, url: _3, date: _4!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    indirect enum WebPageAttribute: TypeConstructorDescription {
-        class Cons_webPageAttributeAiComposeTone: TypeConstructorDescription {
-            var emojiId: Int64
-            init(emojiId: Int64) {
-                self.emojiId = emojiId
-            }
-        }
-        class Cons_webPageAttributeStarGiftAuction: TypeConstructorDescription {
-            var gift: Api.StarGift
-            var endDate: Int32
-            init(gift: Api.StarGift, endDate: Int32) {
-                self.gift = gift
-                self.endDate = endDate
-            }
-        }
-        class Cons_webPageAttributeStarGiftCollection: TypeConstructorDescription {
-            var icons: [Api.Document]
-            init(icons: [Api.Document]) {
-                self.icons = icons
-            }
-        }
-        class Cons_webPageAttributeStickerSet: TypeConstructorDescription {
-            var flags: Int32
-            var stickers: [Api.Document]
-            init(flags: Int32, stickers: [Api.Document]) {
-                self.flags = flags
-                self.stickers = stickers
-            }
-        }
-        class Cons_webPageAttributeStory: TypeConstructorDescription {
-            var flags: Int32
-            var peer: Api.Peer
-            var id: Int32
-            var story: Api.StoryItem?
-            init(flags: Int32, peer: Api.Peer, id: Int32, story: Api.StoryItem?) {
-                self.flags = flags
-                self.peer = peer
-                self.id = id
-                self.story = story
-            }
-        }
-        class Cons_webPageAttributeTheme: TypeConstructorDescription {
-            var flags: Int32
-            var documents: [Api.Document]?
-            var settings: Api.ThemeSettings?
-            init(flags: Int32, documents: [Api.Document]?, settings: Api.ThemeSettings?) {
-                self.flags = flags
-                self.documents = documents
-                self.settings = settings
-            }
-        }
-        class Cons_webPageAttributeUniqueStarGift: TypeConstructorDescription {
-            var gift: Api.StarGift
-            init(gift: Api.StarGift) {
-                self.gift = gift
-            }
-        }
-        case webPageAttributeAiComposeTone(Cons_webPageAttributeAiComposeTone)
-        case webPageAttributeStarGiftAuction(Cons_webPageAttributeStarGiftAuction)
-        case webPageAttributeStarGiftCollection(Cons_webPageAttributeStarGiftCollection)
-        case webPageAttributeStickerSet(Cons_webPageAttributeStickerSet)
-        case webPageAttributeStory(Cons_webPageAttributeStory)
-        case webPageAttributeTheme(Cons_webPageAttributeTheme)
-        case webPageAttributeUniqueStarGift(Cons_webPageAttributeUniqueStarGift)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .webPageAttributeAiComposeTone(let _data):
-                if boxed {
-                    buffer.appendInt32(2005007896)
-                }
-                serializeInt64(_data.emojiId, buffer: buffer, boxed: false)
-                break
-            case .webPageAttributeStarGiftAuction(let _data):
-                if boxed {
-                    buffer.appendInt32(29770178)
-                }
-                _data.gift.serialize(buffer, true)
-                serializeInt32(_data.endDate, buffer: buffer, boxed: false)
-                break
-            case .webPageAttributeStarGiftCollection(let _data):
-                if boxed {
-                    buffer.appendInt32(835375875)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.icons.count))
-                for item in _data.icons {
-                    item.serialize(buffer, true)
-                }
-                break
-            case .webPageAttributeStickerSet(let _data):
-                if boxed {
-                    buffer.appendInt32(1355547603)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.stickers.count))
-                for item in _data.stickers {
-                    item.serialize(buffer, true)
-                }
-                break
-            case .webPageAttributeStory(let _data):
-                if boxed {
-                    buffer.appendInt32(781501415)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                _data.peer.serialize(buffer, true)
-                serializeInt32(_data.id, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    _data.story!.serialize(buffer, true)
-                }
-                break
-            case .webPageAttributeTheme(let _data):
-                if boxed {
-                    buffer.appendInt32(1421174295)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    buffer.appendInt32(481674261)
-                    buffer.appendInt32(Int32(_data.documents!.count))
-                    for item in _data.documents! {
-                        item.serialize(buffer, true)
-                    }
-                }
-                if Int(_data.flags) & Int(1 << 1) != 0 {
-                    _data.settings!.serialize(buffer, true)
-                }
-                break
-            case .webPageAttributeUniqueStarGift(let _data):
-                if boxed {
-                    buffer.appendInt32(-814781000)
-                }
-                _data.gift.serialize(buffer, true)
-                break
-            }
-        }
-
-        static func parse_webPageAttributeAiComposeTone(_ reader: BufferReader) -> WebPageAttribute? {
-            var _1: Int64?
-            _1 = reader.readInt64()
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.WebPageAttribute.webPageAttributeAiComposeTone(Cons_webPageAttributeAiComposeTone(emojiId: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageAttributeStarGiftAuction(_ reader: BufferReader) -> WebPageAttribute? {
-            var _1: Api.StarGift?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.StarGift
-            }
-            var _2: Int32?
-            _2 = reader.readInt32()
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            if _c1 && _c2 {
-                return Api.WebPageAttribute.webPageAttributeStarGiftAuction(Cons_webPageAttributeStarGiftAuction(gift: _1!, endDate: _2!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageAttributeStarGiftCollection(_ reader: BufferReader) -> WebPageAttribute? {
-            var _1: [Api.Document]?
-            if let _ = reader.readInt32() {
-                _1 = Api.parseVector(reader, elementSignature: 0, elementType: Api.Document.self)
-            }
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.WebPageAttribute.webPageAttributeStarGiftCollection(Cons_webPageAttributeStarGiftCollection(icons: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageAttributeStickerSet(_ reader: BufferReader) -> WebPageAttribute? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: [Api.Document]?
-            if let _ = reader.readInt32() {
-                _2 = Api.parseVector(reader, elementSignature: 0, elementType: Api.Document.self)
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            if _c1 && _c2 {
-                return Api.WebPageAttribute.webPageAttributeStickerSet(Cons_webPageAttributeStickerSet(flags: _1!, stickers: _2!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageAttributeStory(_ reader: BufferReader) -> WebPageAttribute? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Api.Peer?
-            if let signature = reader.readInt32() {
-                _2 = Api.parse(reader, signature: signature) as? Api.Peer
-            }
-            var _3: Int32?
-            _3 = reader.readInt32()
-            var _4: Api.StoryItem?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                if let signature = reader.readInt32() {
-                    _4 = Api.parse(reader, signature: signature) as? Api.StoryItem
-                }
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _4 != nil
-            if _c1 && _c2 && _c3 && _c4 {
-                return Api.WebPageAttribute.webPageAttributeStory(Cons_webPageAttributeStory(flags: _1!, peer: _2!, id: _3!, story: _4))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageAttributeTheme(_ reader: BufferReader) -> WebPageAttribute? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: [Api.Document]?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                if let _ = reader.readInt32() {
-                    _2 = Api.parseVector(reader, elementSignature: 0, elementType: Api.Document.self)
-                }
-            }
-            var _3: Api.ThemeSettings?
-            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
-                if let signature = reader.readInt32() {
-                    _3 = Api.parse(reader, signature: signature) as? Api.ThemeSettings
-                }
-            }
-            let _c1 = _1 != nil
-            let _c2 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _2 != nil
-            let _c3 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _3 != nil
-            if _c1 && _c2 && _c3 {
-                return Api.WebPageAttribute.webPageAttributeTheme(Cons_webPageAttributeTheme(flags: _1!, documents: _2, settings: _3))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_webPageAttributeUniqueStarGift(_ reader: BufferReader) -> WebPageAttribute? {
-            var _1: Api.StarGift?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.StarGift
-            }
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.WebPageAttribute.webPageAttributeUniqueStarGift(Cons_webPageAttributeUniqueStarGift(gift: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api {
-    enum WidgetQueryType: TypeConstructorDescription {
-        class Cons_widgetQueryTypeData: TypeConstructorDescription {
-            var flags: Int32
-            init(flags: Int32) {
-                self.flags = flags
-            }
-        }
-        class Cons_widgetQueryTypeSentTransaction: TypeConstructorDescription {
-            var wallet: Api.UserWallet
-            var msgHash: String
-            init(wallet: Api.UserWallet, msgHash: String) {
-                self.wallet = wallet
-                self.msgHash = msgHash
-            }
-        }
-        class Cons_widgetQueryTypeSignData: TypeConstructorDescription {
-            var wallet: Api.UserWallet
-            var signData: Api.DataJSON
-            init(wallet: Api.UserWallet, signData: Api.DataJSON) {
-                self.wallet = wallet
-                self.signData = signData
-            }
-        }
-        case widgetQueryTypeData(Cons_widgetQueryTypeData)
-        case widgetQueryTypeSentTransaction(Cons_widgetQueryTypeSentTransaction)
-        case widgetQueryTypeSignData(Cons_widgetQueryTypeSignData)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .widgetQueryTypeData(let _data):
-                if boxed {
-                    buffer.appendInt32(383307531)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                break
-            case .widgetQueryTypeSentTransaction(let _data):
-                if boxed {
-                    buffer.appendInt32(-12897356)
-                }
-                _data.wallet.serialize(buffer, true)
-                serializeString(_data.msgHash, buffer: buffer, boxed: false)
-                break
-            case .widgetQueryTypeSignData(let _data):
-                if boxed {
-                    buffer.appendInt32(421545948)
-                }
-                _data.wallet.serialize(buffer, true)
-                _data.signData.serialize(buffer, true)
-                break
-            }
-        }
-
-        static func parse_widgetQueryTypeData(_ reader: BufferReader) -> WidgetQueryType? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            let _c1 = _1 != nil
-            if _c1 {
-                return Api.WidgetQueryType.widgetQueryTypeData(Cons_widgetQueryTypeData(flags: _1!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_widgetQueryTypeSentTransaction(_ reader: BufferReader) -> WidgetQueryType? {
-            var _1: Api.UserWallet?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.UserWallet
-            }
-            var _2: String?
-            _2 = parseString(reader)
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            if _c1 && _c2 {
-                return Api.WidgetQueryType.widgetQueryTypeSentTransaction(Cons_widgetQueryTypeSentTransaction(wallet: _1!, msgHash: _2!))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_widgetQueryTypeSignData(_ reader: BufferReader) -> WidgetQueryType? {
-            var _1: Api.UserWallet?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.UserWallet
-            }
-            var _2: Api.DataJSON?
-            if let signature = reader.readInt32() {
-                _2 = Api.parse(reader, signature: signature) as? Api.DataJSON
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            if _c1 && _c2 {
-                return Api.WidgetQueryType.widgetQueryTypeSignData(Cons_widgetQueryTypeSignData(wallet: _1!, signData: _2!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api.account {
-    enum AutoSaveSettings: TypeConstructorDescription {
-        class Cons_autoSaveSettings: TypeConstructorDescription {
-            var usersSettings: Api.AutoSaveSettings
-            var chatsSettings: Api.AutoSaveSettings
-            var broadcastsSettings: Api.AutoSaveSettings
-            var exceptions: [Api.AutoSaveException]
-            var chats: [Api.Chat]
-            var users: [Api.User]
-            init(usersSettings: Api.AutoSaveSettings, chatsSettings: Api.AutoSaveSettings, broadcastsSettings: Api.AutoSaveSettings, exceptions: [Api.AutoSaveException], chats: [Api.Chat], users: [Api.User]) {
-                self.usersSettings = usersSettings
-                self.chatsSettings = chatsSettings
-                self.broadcastsSettings = broadcastsSettings
-                self.exceptions = exceptions
-                self.chats = chats
-                self.users = users
-            }
-        }
-        case autoSaveSettings(Cons_autoSaveSettings)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .autoSaveSettings(let _data):
-                if boxed {
-                    buffer.appendInt32(1279133341)
-                }
-                _data.usersSettings.serialize(buffer, true)
-                _data.chatsSettings.serialize(buffer, true)
-                _data.broadcastsSettings.serialize(buffer, true)
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.exceptions.count))
-                for item in _data.exceptions {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.chats.count))
-                for item in _data.chats {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.users.count))
-                for item in _data.users {
-                    item.serialize(buffer, true)
-                }
-                break
-            }
-        }
-
-        static func parse_autoSaveSettings(_ reader: BufferReader) -> AutoSaveSettings? {
-            var _1: Api.AutoSaveSettings?
-            if let signature = reader.readInt32() {
-                _1 = Api.parse(reader, signature: signature) as? Api.AutoSaveSettings
-            }
-            var _2: Api.AutoSaveSettings?
-            if let signature = reader.readInt32() {
-                _2 = Api.parse(reader, signature: signature) as? Api.AutoSaveSettings
-            }
-            var _3: Api.AutoSaveSettings?
-            if let signature = reader.readInt32() {
-                _3 = Api.parse(reader, signature: signature) as? Api.AutoSaveSettings
-            }
-            var _4: [Api.AutoSaveException]?
-            if let _ = reader.readInt32() {
-                _4 = Api.parseVector(reader, elementSignature: 0, elementType: Api.AutoSaveException.self)
-            }
-            var _5: [Api.Chat]?
-            if let _ = reader.readInt32() {
-                _5 = Api.parseVector(reader, elementSignature: 0, elementType: Api.Chat.self)
-            }
-            var _6: [Api.User]?
-            if let _ = reader.readInt32() {
-                _6 = Api.parseVector(reader, elementSignature: 0, elementType: Api.User.self)
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = _6 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 {
-                return Api.account.AutoSaveSettings.autoSaveSettings(Cons_autoSaveSettings(usersSettings: _1!, chatsSettings: _2!, broadcastsSettings: _3!, exceptions: _4!, chats: _5!, users: _6!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api.account {
-    enum BusinessChatLinks: TypeConstructorDescription {
-        class Cons_businessChatLinks: TypeConstructorDescription {
-            var links: [Api.BusinessChatLink]
-            var chats: [Api.Chat]
-            var users: [Api.User]
-            init(links: [Api.BusinessChatLink], chats: [Api.Chat], users: [Api.User]) {
-                self.links = links
-                self.chats = chats
-                self.users = users
-            }
-        }
-        case businessChatLinks(Cons_businessChatLinks)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .businessChatLinks(let _data):
-                if boxed {
-                    buffer.appendInt32(-331111727)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.links.count))
-                for item in _data.links {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.chats.count))
-                for item in _data.chats {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.users.count))
-                for item in _data.users {
-                    item.serialize(buffer, true)
-                }
-                break
-            }
-        }
-
-        static func parse_businessChatLinks(_ reader: BufferReader) -> BusinessChatLinks? {
-            var _1: [Api.BusinessChatLink]?
-            if let _ = reader.readInt32() {
-                _1 = Api.parseVector(reader, elementSignature: 0, elementType: Api.BusinessChatLink.self)
-            }
-            var _2: [Api.Chat]?
-            if let _ = reader.readInt32() {
-                _2 = Api.parseVector(reader, elementSignature: 0, elementType: Api.Chat.self)
-            }
-            var _3: [Api.User]?
-            if let _ = reader.readInt32() {
-                _3 = Api.parseVector(reader, elementSignature: 0, elementType: Api.User.self)
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            if _c1 && _c2 && _c3 {
-                return Api.account.BusinessChatLinks.businessChatLinks(Cons_businessChatLinks(links: _1!, chats: _2!, users: _3!))
-            }
-            else {
-                return nil
-            }
-        }
-    }
-}
-extension Api.account {
-    enum ChatThemes: TypeConstructorDescription {
-        class Cons_chatThemes: TypeConstructorDescription {
-            var flags: Int32
-            var hash: Int64
-            var themes: [Api.ChatTheme]
-            var chats: [Api.Chat]
-            var users: [Api.User]
-            var nextOffset: String?
-            init(flags: Int32, hash: Int64, themes: [Api.ChatTheme], chats: [Api.Chat], users: [Api.User], nextOffset: String?) {
-                self.flags = flags
-                self.hash = hash
-                self.themes = themes
-                self.chats = chats
-                self.users = users
-                self.nextOffset = nextOffset
-            }
-        }
-        case chatThemes(Cons_chatThemes)
-        case chatThemesNotModified
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .chatThemes(let _data):
-                if boxed {
-                    buffer.appendInt32(-1106673293)
-                }
-                serializeInt32(_data.flags, buffer: buffer, boxed: false)
-                serializeInt64(_data.hash, buffer: buffer, boxed: false)
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.themes.count))
-                for item in _data.themes {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.chats.count))
-                for item in _data.chats {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.users.count))
-                for item in _data.users {
-                    item.serialize(buffer, true)
-                }
-                if Int(_data.flags) & Int(1 << 0) != 0 {
-                    serializeString(_data.nextOffset!, buffer: buffer, boxed: false)
-                }
-                break
-            case .chatThemesNotModified:
-                if boxed {
-                    buffer.appendInt32(-535699004)
-                }
-                break
-            }
-        }
-
-        static func parse_chatThemes(_ reader: BufferReader) -> ChatThemes? {
-            var _1: Int32?
-            _1 = reader.readInt32()
-            var _2: Int64?
-            _2 = reader.readInt64()
-            var _3: [Api.ChatTheme]?
-            if let _ = reader.readInt32() {
-                _3 = Api.parseVector(reader, elementSignature: 0, elementType: Api.ChatTheme.self)
-            }
-            var _4: [Api.Chat]?
-            if let _ = reader.readInt32() {
-                _4 = Api.parseVector(reader, elementSignature: 0, elementType: Api.Chat.self)
-            }
-            var _5: [Api.User]?
-            if let _ = reader.readInt32() {
-                _5 = Api.parseVector(reader, elementSignature: 0, elementType: Api.User.self)
-            }
-            var _6: String?
-            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
-                _6 = parseString(reader)
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            let _c4 = _4 != nil
-            let _c5 = _5 != nil
-            let _c6 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _6 != nil
-            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 {
-                return Api.account.ChatThemes.chatThemes(Cons_chatThemes(flags: _1!, hash: _2!, themes: _3!, chats: _4!, users: _5!, nextOffset: _6))
-            }
-            else {
-                return nil
-            }
-        }
-        static func parse_chatThemesNotModified(_ reader: BufferReader) -> ChatThemes? {
-            return Api.account.ChatThemes.chatThemesNotModified
-        }
-    }
-}
-extension Api.account {
-    enum PrivacyRules: TypeConstructorDescription {
-        class Cons_privacyRules: TypeConstructorDescription {
-            var rules: [Api.PrivacyRule]
-            var chats: [Api.Chat]
-            var users: [Api.User]
-            init(rules: [Api.PrivacyRule], chats: [Api.Chat], users: [Api.User]) {
-                self.rules = rules
-                self.chats = chats
-                self.users = users
-            }
-        }
-        case privacyRules(Cons_privacyRules)
-
-        func serialize(_ buffer: Buffer, _ boxed: Swift.Bool) {
-            switch self {
-            case .privacyRules(let _data):
-                if boxed {
-                    buffer.appendInt32(1352683077)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.rules.count))
-                for item in _data.rules {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.chats.count))
-                for item in _data.chats {
-                    item.serialize(buffer, true)
-                }
-                buffer.appendInt32(481674261)
-                buffer.appendInt32(Int32(_data.users.count))
-                for item in _data.users {
-                    item.serialize(buffer, true)
-                }
-                break
-            }
-        }
-
-        static func parse_privacyRules(_ reader: BufferReader) -> PrivacyRules? {
-            var _1: [Api.PrivacyRule]?
-            if let _ = reader.readInt32() {
-                _1 = Api.parseVector(reader, elementSignature: 0, elementType: Api.PrivacyRule.self)
-            }
-            var _2: [Api.Chat]?
-            if let _ = reader.readInt32() {
-                _2 = Api.parseVector(reader, elementSignature: 0, elementType: Api.Chat.self)
-            }
-            var _3: [Api.User]?
-            if let _ = reader.readInt32() {
-                _3 = Api.parseVector(reader, elementSignature: 0, elementType: Api.User.self)
-            }
-            let _c1 = _1 != nil
-            let _c2 = _2 != nil
-            let _c3 = _3 != nil
-            if _c1 && _c2 && _c3 {
-                return Api.account.PrivacyRules.privacyRules(Cons_privacyRules(rules: _1!, chats: _2!, users: _3!))
             }
             else {
                 return nil

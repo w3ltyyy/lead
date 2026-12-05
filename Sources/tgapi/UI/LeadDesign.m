@@ -1,8 +1,8 @@
 #import "LeadDesign.h"
 #import "Headers.h"
 
-NSString *const kLeadTweakVersion = @"2.0.3";
-NSString *const kLeadTweakBuild = @"122";
+NSString *const kLeadTweakVersion = @"2.0.4";
+NSString *const kLeadTweakBuild = @"123";
 NSString *const LeadSettingsDidChangeNotification = @"LeadSettingsDidChangeNotification";
 
 static BOOL sLeadNeedsRestart = NO;
@@ -50,7 +50,9 @@ void LeadSetBool(NSString *key, BOOL value) {
   static NSSet<NSString *> *liveKeys;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    liveKeys = [NSSet setWithArray:@[ kDeletionBanner, kShowPeerInfo, kForwardDropAuthor, kConfirmCalls, kProfileChangesLog, kLeadDiagnostics ]];
+    liveKeys = [NSSet setWithArray:@[ kDeletionBanner, kShowPeerInfo, kForwardDropAuthor, kConfirmCalls, kProfileChangesLog, kLeadDiagnostics,
+                                      kAntiRevokePrivate, kAntiRevokeGroups, kAntiRevokeChannels,
+                                      kDeletionBannerPrivate, kDeletionBannerGroups, kDeletionBannerChannels ]];
   });
   if (![liveKeys containsObject:key]) sLeadNeedsRestart = YES;
   [[NSNotificationCenter defaultCenter] postNotificationName:LeadSettingsDidChangeNotification object:key];
@@ -615,63 +617,484 @@ static CGPathRef LeadCreateLogoPath(CGRect r) {
 
 @end
 
-#pragma mark - Toast
+#pragma mark - Banner
+
+// The shape a banner grows out of and shrinks back into. Height and place are the same on
+// every Island phone; the width is not: 126 pt up to the 17 Pro, 95 pt on the 18 Pro, and
+// the two can't be told apart by screen or safe area. The narrowest one is used: it covers
+// the 18 Pro's Island exactly and hides inside a wider one, so nothing sticks out anywhere.
+static const CGFloat kLeadIslandWidth = 95;
+static const CGFloat kLeadIslandHeight = 37;
+
+@interface LeadBannerView : UIControl
+@property (nonatomic, copy) void (^tapHandler)(void);
+@property (nonatomic, copy) void (^longPressHandler)(UIView *banner);
+@property (nonatomic, assign) NSTimeInterval duration;
+@property (nonatomic, assign) BOOL island;
+@property (nonatomic, assign, readonly) BOOL dismissing;
+- (void)setTitle:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol tint:(UIColor *)tint;
+- (void)presentInWindow:(UIWindow *)window host:(UIWindow *)host;
+- (void)morphToTitle:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol tint:(UIColor *)tint;
+- (void)scheduleDismiss;
+- (void)dismiss;
+@end
+
+static LeadBannerView *sLeadBanner;
+
+// Telegram's window answers hit tests only for its own views (Display's Window1.hitTest:
+// presentation contexts, the edit menu, its root), so a banner added to it never saw a
+// touch: taps, swipes and long presses went to the chat underneath. The banner gets a
+// window of its own instead, one that lets every touch outside the banner through and
+// never becomes key, so the keyboard and focus stay in Telegram.
+@interface LeadBannerWindow : UIWindow
+@end
+
+@implementation LeadBannerWindow
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+  UIView *hit = [super hitTest:point withEvent:event];
+  return hit == self || hit == self.rootViewController.view ? nil : hit;
+}
+
+- (BOOL)canBecomeKeyWindow {
+  return NO;
+}
+
+@end
+
+// Root of the banner window. It needs one to follow rotation; status bar and orientation
+// questions go to the app's own window, so the banner window changes neither.
+@interface LeadBannerRootController : UIViewController
+@property (nonatomic, weak) UIWindow *host;
+@end
+
+@implementation LeadBannerRootController
+
+- (UIViewController *)statusBarSource {
+  UIViewController *controller = self.host.rootViewController;
+  while (controller.presentedViewController && !controller.presentedViewController.isBeingDismissed) {
+    controller = controller.presentedViewController;
+  }
+  while (controller.childViewControllerForStatusBarStyle) controller = controller.childViewControllerForStatusBarStyle;
+  return controller;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle {
+  return self.statusBarSource ? self.statusBarSource.preferredStatusBarStyle : UIStatusBarStyleDefault;
+}
+
+- (BOOL)prefersStatusBarHidden {
+  return self.statusBarSource.prefersStatusBarHidden;
+}
+
+// Telegram hides the home indicator and defers edge gestures in some screens (camera,
+// media); a window on top would otherwise decide both while a banner is up.
+- (BOOL)prefersHomeIndicatorAutoHidden {
+  return self.statusBarSource.prefersHomeIndicatorAutoHidden;
+}
+
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+  return self.statusBarSource.preferredScreenEdgesDeferringSystemGestures;
+}
+
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+  UIViewController *root = self.host.rootViewController;
+  return root ? root.supportedInterfaceOrientations : UIInterfaceOrientationMaskAll;
+}
+
+- (BOOL)shouldAutorotate {
+  UIViewController *root = self.host.rootViewController;
+  return root ? root.shouldAutorotate : YES;
+}
+
+@end
+
+static LeadBannerWindow *sLeadBannerWindow;
+
+static UIWindow *LeadBannerWindowFor(UIWindow *host) {
+  if (!host.windowScene) return host;
+  if (sLeadBannerWindow.windowScene != host.windowScene) {
+    sLeadBannerWindow.hidden = YES;
+    LeadBannerWindow *window = [[LeadBannerWindow alloc] initWithWindowScene:host.windowScene];
+    window.windowLevel = UIWindowLevelAlert + 1;
+    window.backgroundColor = UIColor.clearColor;
+    LeadBannerRootController *root = [LeadBannerRootController new];
+    root.view.backgroundColor = UIColor.clearColor;
+    window.rootViewController = root;
+    sLeadBannerWindow = window;
+  }
+  ((LeadBannerRootController *)sLeadBannerWindow.rootViewController).host = host;
+  sLeadBannerWindow.hidden = NO;
+  return sLeadBannerWindow;
+}
+
+// Black like the Island; on a dark screen a shade lighter, or it would vanish into it.
+static UIColor *LeadBannerSurface(void) {
+  return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+    return traits.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.135 alpha:1] : [UIColor colorWithWhite:0.02 alpha:1];
+  }];
+}
+
+@implementation LeadBannerView {
+  UIView *_surface;
+  UIStackView *_content;
+  UIView *_badge;
+  UIImageView *_icon;
+  UILabel *_titleLabel;
+  UILabel *_detailLabel;
+  NSArray<NSLayoutConstraint *> *_islandConstraints;
+  NSLayoutConstraint *_top;
+  CGFloat _restTop;
+  CGFloat _islandTop;
+  NSUInteger _generation;
+  BOOL _touching;
+  BOOL _panning;
+}
+
+- (instancetype)init {
+  if (!(self = [super initWithFrame:CGRectZero])) return nil;
+  self.translatesAutoresizingMaskIntoConstraints = NO;
+  self.layer.shadowColor = UIColor.blackColor.CGColor;
+  self.layer.shadowOffset = CGSizeMake(0, 10);
+  self.layer.shadowRadius = 22;
+  self.layer.shadowOpacity = 0;
+
+  _surface = [UIView new];
+  _surface.translatesAutoresizingMaskIntoConstraints = NO;
+  _surface.userInteractionEnabled = NO;
+  _surface.backgroundColor = LeadBannerSurface();
+  _surface.layer.cornerCurve = kCACornerCurveContinuous;
+  _surface.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+  _surface.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.09].CGColor;
+  _surface.clipsToBounds = YES;
+  [self addSubview:_surface];
+
+  _badge = [UIView new];
+  _badge.translatesAutoresizingMaskIntoConstraints = NO;
+  _badge.layer.cornerRadius = 15;
+  _icon = [UIImageView new];
+  _icon.translatesAutoresizingMaskIntoConstraints = NO;
+  _icon.contentMode = UIViewContentModeCenter;
+  [_badge addSubview:_icon];
+
+  _titleLabel = [UILabel new];
+  _titleLabel.font = LeadFont(15, UIFontWeightSemibold);
+  _titleLabel.textColor = UIColor.whiteColor;
+  _detailLabel = [UILabel new];
+  _detailLabel.font = LeadFont(13, UIFontWeightRegular);
+  _detailLabel.textColor = [UIColor colorWithWhite:1 alpha:0.6];
+  for (UILabel *label in @[ _titleLabel, _detailLabel ]) {
+    label.lineBreakMode = NSLineBreakByTruncatingTail;
+    [label setContentCompressionResistancePriority:UILayoutPriorityDefaultHigh - 1 forAxis:UILayoutConstraintAxisHorizontal];
+  }
+  UIStackView *texts = [[UIStackView alloc] initWithArrangedSubviews:@[ _titleLabel, _detailLabel ]];
+  texts.axis = UILayoutConstraintAxisVertical;
+  texts.spacing = 1;
+  _content = [[UIStackView alloc] initWithArrangedSubviews:@[ _badge, texts ]];
+  _content.translatesAutoresizingMaskIntoConstraints = NO;
+  _content.spacing = 10;
+  _content.alignment = UIStackViewAlignmentCenter;
+  _content.userInteractionEnabled = NO;
+  [_surface addSubview:_content];
+
+  // Content decides the size (999), so the Island size (1000) can take over while
+  // the banner grows out of it and shrinks back.
+  NSLayoutConstraint *leading = [_content.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:9];
+  NSLayoutConstraint *trailing = [self.trailingAnchor constraintEqualToAnchor:_content.trailingAnchor constant:18];
+  NSLayoutConstraint *height = [self.heightAnchor constraintEqualToAnchor:_content.heightAnchor constant:18];
+  for (NSLayoutConstraint *constraint in @[ leading, trailing, height ]) constraint.priority = 999;
+  [NSLayoutConstraint activateConstraints:@[
+    [_surface.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+    [_surface.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    [_surface.topAnchor constraintEqualToAnchor:self.topAnchor],
+    [_surface.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+    [_badge.widthAnchor constraintEqualToConstant:30],
+    [_badge.heightAnchor constraintEqualToConstant:30],
+    [_icon.centerXAnchor constraintEqualToAnchor:_badge.centerXAnchor],
+    [_icon.centerYAnchor constraintEqualToAnchor:_badge.centerYAnchor],
+    [_content.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+    leading, trailing, height,
+  ]];
+  _islandConstraints = @[ [self.widthAnchor constraintEqualToConstant:kLeadIslandWidth],
+                          [self.heightAnchor constraintEqualToConstant:kLeadIslandHeight] ];
+
+  self.isAccessibilityElement = YES;
+  self.accessibilityTraits = UIAccessibilityTraitButton;
+  [self addTarget:self action:@selector(pressDown) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
+  [self addTarget:self action:@selector(pressUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
+  [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
+  [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(panned:)]];
+  UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(longPressed:)];
+  press.minimumPressDuration = 0.45;
+  [self addGestureRecognizer:press];
+  return self;
+}
+
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGFloat radius = MIN(CGRectGetHeight(self.bounds) / 2, 26);
+  _surface.layer.cornerRadius = radius;
+  self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:radius].CGPath;
+}
+
+- (void)setTitle:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol tint:(UIColor *)tint {
+  UIColor *color = tint ?: UIColor.whiteColor;
+  _titleLabel.text = title;
+  _detailLabel.text = detail;
+  _detailLabel.hidden = detail.length == 0;
+  UIImage *image = [UIImage systemImageNamed:symbol ?: @"checkmark"
+                           withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold]];
+  _icon.image = image ?: [UIImage systemImageNamed:@"bell.fill"];
+  _icon.tintColor = color;
+  _badge.backgroundColor = [color colorWithAlphaComponent:tint ? 0.22 : 0.14];
+  self.accessibilityLabel = detail.length ? [NSString stringWithFormat:@"%@, %@", title, detail] : title;
+}
+
+// Where the Island is: 48 pt above the bottom of the top safe area on every phone
+// that has one (59 → 11, 62 → 14). The system status bar is drawn above apps, so the
+// banner can't sit on the Island itself: it drops out of it to just below the status bar.
+static BOOL LeadWindowHasIsland(UIWindow *window) {
+  return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone && window.safeAreaInsets.top >= 54
+      && CGRectGetWidth(window.bounds) < CGRectGetHeight(window.bounds);
+}
+
+// Island state: Island size and place, black like it; the content is hidden by then.
+- (void)setIslandState:(BOOL)island {
+  if (island) {
+    [NSLayoutConstraint activateConstraints:_islandConstraints];
+  } else {
+    [NSLayoutConstraint deactivateConstraints:_islandConstraints];
+  }
+  _top.constant = island ? _islandTop : _restTop;
+  _surface.backgroundColor = island ? UIColor.blackColor : LeadBannerSurface();
+  _surface.layer.borderColor = [UIColor colorWithWhite:1 alpha:island ? 0 : 0.09].CGColor;
+}
+
+// window: where the banner goes; host: the app window whose geometry it follows.
+- (void)presentInWindow:(UIWindow *)window host:(UIWindow *)host {
+  self.island = LeadWindowHasIsland(host);
+  CGFloat safeTop = host.safeAreaInsets.top;
+  _islandTop = safeTop - 48;
+  _restTop = self.island ? safeTop + 2 : MAX(safeTop, 8) + 4;
+  [window addSubview:self];
+  _top = [self.topAnchor constraintEqualToAnchor:window.topAnchor constant:_restTop];
+  [NSLayoutConstraint activateConstraints:@[
+    [self.centerXAnchor constraintEqualToAnchor:window.centerXAnchor],
+    _top,
+    [self.widthAnchor constraintLessThanOrEqualToAnchor:window.widthAnchor constant:-24],
+  ]];
+  _content.alpha = 0;
+  _content.transform = CGAffineTransformMakeScale(0.9, 0.9);
+  if (self.island) {
+    [self setIslandState:YES];
+    [window layoutIfNeeded];
+    LeadSpring(0.66, 0.74, ^{
+      [self setIslandState:NO];
+      [window layoutIfNeeded];
+    }, nil);
+  } else {
+    [window layoutIfNeeded];
+    self.alpha = 0;
+    self.transform = CGAffineTransformScale(CGAffineTransformMakeTranslation(0, -30), 0.82, 0.82);
+    LeadSpring(0.6, 0.72, ^{
+      self.alpha = 1;
+      self.transform = CGAffineTransformIdentity;
+    }, nil);
+  }
+  [UIView animateWithDuration:0.32 delay:0.16 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+    self->_content.alpha = 1;
+    self->_content.transform = CGAffineTransformIdentity;
+  } completion:nil];
+  [self animateShadowTo:0.3 duration:0.5];
+  LeadImpactHaptic(UIImpactFeedbackStyleSoft);
+  UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, self.accessibilityLabel);
+}
+
+- (void)animateShadowTo:(float)opacity duration:(CFTimeInterval)duration {
+  CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"];
+  fade.fromValue = @(self.layer.presentationLayer.shadowOpacity);
+  fade.toValue = @(opacity);
+  fade.duration = duration;
+  self.layer.shadowOpacity = opacity;
+  [self.layer addAnimation:fade forKey:@"shadow"];
+}
+
+// A new notice while this one is up: the text crossfades, the capsule follows the new
+// width and gives a small bump.
+- (void)morphToTitle:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol tint:(UIColor *)tint {
+  [UIView transitionWithView:_content duration:0.24 options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction animations:^{
+    [self setTitle:title detail:detail symbol:symbol tint:tint];
+  } completion:nil];
+  LeadSpring(0.5, 0.78, ^{
+    [self.superview layoutIfNeeded];
+  }, nil);
+  [UIView animateWithDuration:0.1 delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+    self.transform = CGAffineTransformMakeScale(1.035, 1.035);
+  } completion:^(__unused BOOL finished) {
+    LeadSpring(0.45, 0.55, ^{
+      self.transform = CGAffineTransformIdentity;
+    }, nil);
+  }];
+  LeadImpactHaptic(UIImpactFeedbackStyleSoft);
+}
+
+- (void)scheduleDismiss {
+  NSUInteger generation = ++_generation;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(self.duration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    if (generation == self->_generation && !self->_touching) [self dismiss];
+  });
+}
+
+- (void)dismiss {
+  if (_dismissing) return;
+  _dismissing = YES;
+  _generation++;
+  if (sLeadBanner == self) sLeadBanner = nil;
+  [UIView animateWithDuration:0.14 delay:0 options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState animations:^{
+    self->_content.alpha = 0;
+    self->_content.transform = CGAffineTransformMakeScale(0.92, 0.92);
+  } completion:nil];
+  [self animateShadowTo:0 duration:0.25];
+  if (self.island) {
+    // Back into the Island, from wherever a swipe left it.
+    LeadSpring(0.46, 0.88, ^{
+      self.transform = CGAffineTransformIdentity;
+      [self setIslandState:YES];
+      [self.superview layoutIfNeeded];
+    }, ^(__unused BOOL finished) {
+      [UIView animateWithDuration:0.12 animations:^{
+        self.alpha = 0;
+      } completion:^(__unused BOOL done) {
+        [self leave];
+      }];
+    });
+  } else {
+    CGFloat lift = CGRectGetMaxY(self.frame) + 20;
+    [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState animations:^{
+      self.alpha = 0;
+      self.transform = CGAffineTransformScale(CGAffineTransformMakeTranslation(0, -lift * 0.5), 0.9, 0.9);
+    } completion:^(__unused BOOL finished) {
+      [self leave];
+    }];
+  }
+}
+
+- (void)leave {
+  UIWindow *window = self.window;
+  [self removeFromSuperview];
+  if (![window isKindOfClass:LeadBannerWindow.class]) return;
+  // Another banner may still be on its way in or out.
+  for (UIView *view in window.subviews) {
+    if ([view isKindOfClass:LeadBannerView.class]) return;
+  }
+  window.hidden = YES;
+}
+
+#pragma mark Touches
+
+- (void)pressDown {
+  _touching = YES;
+  LeadSpring(0.3, 0.7, ^{
+    self.transform = CGAffineTransformMakeScale(0.965, 0.965);
+  }, nil);
+}
+
+- (void)pressUp {
+  // A swipe cancels the control's touch; the pan owns the banner until it ends.
+  if (_panning) return;
+  _touching = NO;
+  if (_dismissing) return;
+  LeadSpring(0.45, 0.6, ^{
+    self.transform = CGAffineTransformIdentity;
+  }, nil);
+  [self scheduleDismiss];
+}
+
+- (void)tapped {
+  void (^handler)(void) = self.tapHandler;
+  [self dismiss];
+  if (handler) handler();
+}
+
+- (void)longPressed:(UILongPressGestureRecognizer *)gesture {
+  if (gesture.state != UIGestureRecognizerStateBegan || !self.longPressHandler) return;
+  LeadImpactHaptic(UIImpactFeedbackStyleMedium);
+  _generation++;
+  self.longPressHandler(self);
+}
+
+// Follows the finger up; down it only stretches a little. Let go high enough or fast
+// enough and it leaves, otherwise it springs back.
+- (void)panned:(UIPanGestureRecognizer *)pan {
+  CGFloat dy = [pan translationInView:self.superview].y;
+  switch (pan.state) {
+  case UIGestureRecognizerStateBegan:
+    _panning = YES;
+    _touching = YES;
+    _generation++;
+    break;
+  case UIGestureRecognizerStateChanged: {
+    CGFloat y = dy < 0 ? dy : 14 * log1p(dy / 14);
+    CGFloat stretch = dy > 0 ? 1 + MIN(dy, 80) / 1600 : 1;
+    self.transform = CGAffineTransformScale(CGAffineTransformMakeTranslation(0, y), stretch, stretch);
+    break;
+  }
+  case UIGestureRecognizerStateEnded:
+  case UIGestureRecognizerStateCancelled: {
+    _panning = NO;
+    _touching = NO;
+    CGFloat velocity = [pan velocityInView:self.superview].y;
+    if (dy < -24 || velocity < -350) {
+      [self dismiss];
+    } else {
+      LeadSpring(0.5, 0.68, ^{
+        self.transform = CGAffineTransformIdentity;
+      }, nil);
+      [self scheduleDismiss];
+    }
+    break;
+  }
+  default:
+    break;
+  }
+}
+
+@end
+
+@implementation LeadBanner
+
++ (void)showTitle:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol tint:(UIColor *)tint
+         duration:(NSTimeInterval)duration window:(UIWindow *)window
+            onTap:(void (^)(void))onTap onLongPress:(void (^)(UIView *banner))onLongPress {
+  UIWindow *host = window ?: LeadMainWindow();
+  if (!host || !title.length) return;
+  UIWindow *target = LeadBannerWindowFor(host);
+  LeadBannerView *banner = sLeadBanner;
+  if (banner && !banner.dismissing && banner.window == target) {
+    [banner morphToTitle:title detail:detail symbol:symbol tint:tint];
+  } else {
+    banner = [LeadBannerView new];
+    sLeadBanner = banner;
+    [banner setTitle:title detail:detail symbol:symbol tint:tint];
+    [banner presentInWindow:target host:host];
+  }
+  banner.tapHandler = onTap;
+  banner.longPressHandler = onLongPress;
+  banner.duration = MAX(duration, 1.2);
+  [banner scheduleDismiss];
+}
+
++ (void)dismiss {
+  [sLeadBanner dismiss];
+}
+
+@end
 
 @implementation LeadToast
 
 + (void)showText:(NSString *)text symbol:(NSString *)symbol inView:(UIView *)view {
-  UIView *host = view.window ?: view;
-  if (!host) return;
-  static __weak UIView *current = nil;
-  [current removeFromSuperview];
-
-  UIVisualEffectView *capsule = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterial]];
-  capsule.layer.cornerRadius = 20;
-  capsule.layer.cornerCurve = kCACornerCurveContinuous;
-  capsule.clipsToBounds = YES;
-  capsule.translatesAutoresizingMaskIntoConstraints = NO;
-
-  UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol ?: @"checkmark"
-                                                                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold]]];
-  icon.tintColor = UIColor.labelColor;
-  UILabel *label = [UILabel new];
-  label.text = text;
-  label.font = LeadFont(14, UIFontWeightMedium);
-  label.textColor = UIColor.labelColor;
-  label.numberOfLines = 2;
-  UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ icon, label ]];
-  stack.spacing = 8;
-  stack.alignment = UIStackViewAlignmentCenter;
-  stack.translatesAutoresizingMaskIntoConstraints = NO;
-  [capsule.contentView addSubview:stack];
-  [host addSubview:capsule];
-  current = capsule;
-
-  [NSLayoutConstraint activateConstraints:@[
-    [stack.leadingAnchor constraintEqualToAnchor:capsule.contentView.leadingAnchor constant:16],
-    [stack.trailingAnchor constraintEqualToAnchor:capsule.contentView.trailingAnchor constant:-16],
-    [stack.topAnchor constraintEqualToAnchor:capsule.contentView.topAnchor constant:10],
-    [stack.bottomAnchor constraintEqualToAnchor:capsule.contentView.bottomAnchor constant:-10],
-    [capsule.centerXAnchor constraintEqualToAnchor:host.centerXAnchor],
-    [capsule.topAnchor constraintEqualToAnchor:host.safeAreaLayoutGuide.topAnchor constant:8],
-    [capsule.widthAnchor constraintLessThanOrEqualToAnchor:host.widthAnchor constant:-48],
-  ]];
-  [host layoutIfNeeded];
-
-  capsule.alpha = 0;
-  capsule.transform = CGAffineTransformConcat(CGAffineTransformMakeScale(0.9, 0.9), CGAffineTransformMakeTranslation(0, -24));
-  LeadSpring(0.5, 0.75, ^{
-    capsule.alpha = 1;
-    capsule.transform = CGAffineTransformIdentity;
-  }, nil);
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.7 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-    [UIView animateWithDuration:0.25 animations:^{
-      capsule.alpha = 0;
-      capsule.transform = CGAffineTransformMakeTranslation(0, -16);
-    } completion:^(BOOL finished) {
-      [capsule removeFromSuperview];
-    }];
-  });
+  UIWindow *window = [view isKindOfClass:[UIWindow class]] ? (UIWindow *)view : view.window;
+  [LeadBanner showTitle:text detail:nil symbol:symbol tint:nil duration:1.8 window:window onTap:nil onLongPress:nil];
 }
 
 @end

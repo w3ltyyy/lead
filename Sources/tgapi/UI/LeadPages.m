@@ -2,6 +2,8 @@
 #import "Headers.h"
 #import "Icons.h"
 #import "../Headers.h"
+#import <objc/message.h>
+#import <Intents/Intents.h>
 
 #pragma mark - Model
 
@@ -92,8 +94,111 @@ UIImage *LeadLogoImage(CGFloat side) {
   }];
 }
 
+// UIOpenURLContext has no public initializer; this one only carries a URL, which is all
+// Telegram's SceneDelegate reads from it.
+@interface LeadOpenURLContext : UIOpenURLContext
+@property (nonatomic, strong) NSURL *leadURL;
+@end
+
+@implementation LeadOpenURLContext
+- (NSURL *)URL {
+  return self.leadURL;
+}
+@end
+
+// Hands a tg:// link to this app's own link handling. UIApplication's openURL lets iOS pick
+// the app for the scheme, and with Telegram installed next to a fork (Swiftgram, Turrit,
+// Nagram) that is Telegram: the chat opened in the other app.
+static BOOL LeadOpenURLInApp(NSURL *url) {
+  UIApplication *app = UIApplication.sharedApplication;
+  // Scene-based builds (Telegram 13.x): SceneDelegate.scene(_:openURLContexts:) → AppDelegate.handleOpenURL.
+  UIWindowScene *scene = LeadMainWindow().windowScene;
+  id<UISceneDelegate> sceneDelegate = scene.delegate;
+  if (scene && [sceneDelegate respondsToSelector:@selector(scene:openURLContexts:)]) {
+    LeadOpenURLContext *context = ((id (*)(id, SEL))objc_msgSend)([LeadOpenURLContext alloc], @selector(init));
+    if (context) {
+      context.leadURL = url;
+      [(id<UIWindowSceneDelegate>)sceneDelegate scene:scene openURLContexts:[NSSet setWithObject:context]];
+      return YES;
+    }
+  }
+  // Older builds without scenes: the app delegate's own openURL.
+  if ([app.delegate respondsToSelector:@selector(application:openURL:options:)]) {
+    return [app.delegate application:app openURL:url options:@{}];
+  }
+  return NO;
+}
+
+// NSUserActivity.interaction is read-only (iOS sets it for Siri and share suggestions);
+// this one returns the interaction it was given.
+@interface LeadUserActivity : NSUserActivity
+@property (nonatomic, strong) INInteraction *leadInteraction;
+@end
+
+@implementation LeadUserActivity
+- (INInteraction *)interaction {
+  return self.leadInteraction;
+}
+@end
+
+// Opens a chat by peer id in this app. No tg:// link opens a private chat without a
+// username (tg://user?id= opens the profile) or a basic group at all, but Telegram opens
+// the chat for a "send message" intent whose recipient is "tg<packed PeerId>"
+// (AppDelegate.handleUserActivity → openChatWhenReady), the path of Siri and share
+// suggestions. namespace: 0 user, 1 basic group.
+static BOOL LeadOpenChatInApp(uint32_t namespace, long long peerId) {
+  if (peerId <= 0) return NO;
+  // PeerId.toInt64(): id low 32 bits, then 3 namespace bits, then the id's high bits.
+  uint64_t raw = (uint64_t)peerId;
+  uint64_t packed = (raw & 0xffffffffULL) | ((uint64_t)namespace << 32) | (((raw >> 32) & 0xffffffffULL) << 35);
+  INPersonHandle *handle = [[INPersonHandle alloc] initWithValue:nil type:INPersonHandleTypeUnknown];
+  INPerson *person = [[INPerson alloc] initWithPersonHandle:handle nameComponents:nil displayName:nil image:nil
+                                          contactIdentifier:nil customIdentifier:[NSString stringWithFormat:@"tg%lld", (long long)packed]];
+  INSendMessageIntent *intent = [[INSendMessageIntent alloc] initWithRecipients:@[ person ] outgoingMessageType:INOutgoingMessageTypeOutgoingMessageText
+                                                                       content:nil speakableGroupName:nil conversationIdentifier:nil
+                                                                   serviceName:nil sender:nil attachments:nil];
+  LeadUserActivity *activity = [[LeadUserActivity alloc] initWithActivityType:@"INSendMessageIntent"];
+  activity.leadInteraction = [[INInteraction alloc] initWithIntent:intent response:nil];
+
+  UIApplication *app = UIApplication.sharedApplication;
+  UIWindowScene *scene = LeadMainWindow().windowScene;
+  id<UISceneDelegate> sceneDelegate = scene.delegate;
+  if (scene && [sceneDelegate respondsToSelector:@selector(scene:continueUserActivity:)]) {
+    [(id<UIWindowSceneDelegate>)sceneDelegate scene:scene continueUserActivity:activity];
+    return YES;
+  }
+  if ([app.delegate respondsToSelector:@selector(application:continueUserActivity:restorationHandler:)]) {
+    return [app.delegate application:app continueUserActivity:activity restorationHandler:^(__unused NSArray *objects) {}];
+  }
+  return NO;
+}
+
 void LeadOpenTelegramURL(NSString *urlString) {
   if (urlString.length == 0) return;
+  // lead://chat?user=ID / ?group=ID: a chat no tg:// link can open (see LeadOpenChatInApp).
+  if ([urlString hasPrefix:@"lead://chat?"]) {
+    NSURLComponents *components = [NSURLComponents componentsWithString:urlString];
+    long long userId = 0, groupId = 0;
+    for (NSURLQueryItem *item in components.queryItems) {
+      if ([item.name isEqualToString:@"user"]) userId = item.value.longLongValue;
+      if ([item.name isEqualToString:@"group"]) groupId = item.value.longLongValue;
+    }
+    void (^openChat)(void) = ^{
+      if (LeadOpenChatInApp(userId ? 0 : 1, userId ?: groupId)) return;
+      // Not this kind of app delegate: the profile is still better than nothing.
+      if (userId) LeadOpenTelegramURL([NSString stringWithFormat:@"tg://user?id=%lld", userId]);
+    };
+    UIViewController *top = LeadMainWindow().rootViewController;
+    while (top.presentedViewController && ![top.presentedViewController isKindOfClass:[LeadNavigationController class]]) {
+      top = top.presentedViewController;
+    }
+    if ([top.presentedViewController isKindOfClass:[LeadNavigationController class]]) {
+      [top dismissViewControllerAnimated:YES completion:openChat];
+    } else {
+      openChat();
+    }
+    return;
+  }
   NSURL *finalURL = nil;
   if ([urlString hasPrefix:@"@"]) {
     finalURL = [NSURL URLWithString:[NSString stringWithFormat:@"tg://resolve?domain=%@", [urlString substringFromIndex:1]]];
@@ -113,6 +218,7 @@ void LeadOpenTelegramURL(NSString *urlString) {
   if (!finalURL) return;
 
   void (^open)(void) = ^{
+    if ([finalURL.scheme isEqualToString:@"tg"] && LeadOpenURLInApp(finalURL)) return;
     [[UIApplication sharedApplication] openURL:finalURL options:@{} completionHandler:nil];
   };
   // Telegram routes tg:// links under the menu; close the menu first so the result is visible.
@@ -365,7 +471,7 @@ static NSString *const kLeadSettingsMarker = @"lead-settings";
 
 // Everything a user would expect to carry over: every switch in the menu plus the
 // values behind its links. Import only ever writes these keys.
-static NSArray<NSString *> *LeadTransferableKeys(void) {
+NSArray<NSString *> *LeadTransferableKeys(void) {
   NSMutableOrderedSet *keys = [NSMutableOrderedSet orderedSetWithObject:kGhostModeEnabled];
   NSMutableArray *pages = [NSMutableArray arrayWithObject:LeadGhostPage()];
   [pages addObjectsFromArray:LeadFeaturePages()];
@@ -373,7 +479,10 @@ static NSArray<NSString *> *LeadTransferableKeys(void) {
     for (LeadRow *row in page.toggleRows) [keys addObject:row.defaultsKey];
   }
   [keys addObjectsFromArray:@[ kVisualStarsAmount, FAKE_LATITUDE_KEY, FAKE_LONGITUDE_KEY,
-                               kGhostPeerRecords, kGhostPeerKeys, @"LeadLanguage", kFakeDeviceName ]];
+                               kGhostPeerRecords, kGhostPeerKeys, @"LeadLanguage", kFakeDeviceName,
+                               kAntiRevokePrivate, kAntiRevokeGroups, kAntiRevokeChannels,
+                               kDeletionBannerPrivate, kDeletionBannerGroups, kDeletionBannerChannels,
+                               kAntiRevokeExcludedChannels, kAntiRevokeExcludedNames ]];
   // Lives on the server and belongs to the account, not to this device's settings.
   [keys removeObject:kSensitiveContent];
   return keys.array;
@@ -486,7 +595,53 @@ LeadPage *LeadGhostPage(void) {
   return page;
 }
 
+// "Where": private chats / groups / channels for Anti-Revoke or the deletion banner.
+// `prefix` + Private/Groups/Channels are the keys (Constants.h).
+static NSString *LeadChatScopeSummary(NSString *prefix) {
+  NSArray *suffixes = @[ @"Private", @"Groups", @"Channels" ];
+  NSArray *names = @[ @"UI_SCOPE_PRIVATE_SHORT", @"UI_SCOPE_GROUPS_SHORT", @"UI_SCOPE_CHANNELS_SHORT" ];
+  NSMutableArray *on = [NSMutableArray array];
+  for (NSUInteger i = 0; i < suffixes.count; i++) {
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:[prefix stringByAppendingString:suffixes[i]]]) [on addObject:LeadL(names[i])];
+  }
+  if (on.count == suffixes.count) return LeadL(@"UI_SCOPE_ALL");
+  if (on.count == 0) return LeadL(@"UI_SCOPE_NONE");
+  return [on componentsJoinedByString:@", "];
+}
+
+static LeadRow *LeadChatScopeRow(NSString *prefix, NSString *titleKey, NSString *footerKey) {
+  LeadRow *row = [LeadRow link:titleKey symbol:@"line.3.horizontal.decrease.circle" tap:^(UIViewController *host) {
+    LeadPage *page = [LeadPage new];
+    page.titleKey = titleKey;
+    page.symbol = @"line.3.horizontal.decrease.circle";
+    LeadSection *section = [LeadSection title:nil rows:@[
+      [LeadRow toggle:[prefix stringByAppendingString:@"Private"] title:@"UI_SCOPE_PRIVATE" subtitle:@"UI_SCOPE_PRIVATE_SUBTITLE" symbol:@"person"],
+      [LeadRow toggle:[prefix stringByAppendingString:@"Groups"] title:@"UI_SCOPE_GROUPS" subtitle:@"UI_SCOPE_GROUPS_SUBTITLE" symbol:@"person.3"],
+      [LeadRow toggle:[prefix stringByAppendingString:@"Channels"] title:@"UI_SCOPE_CHANNELS" subtitle:nil symbol:@"megaphone"],
+    ]];
+    section.footerKey = footerKey;
+    page.sections = @[ section ];
+    [host.navigationController pushViewController:[[LeadPageViewController alloc] initWithPage:page] animated:YES];
+  }];
+  row.valueBlock = ^NSString * {
+    return LeadChatScopeSummary(prefix);
+  };
+  return row;
+}
+
 NSArray<LeadPage *> *LeadFeaturePages(void) {
+  LeadRow *keepScope = LeadChatScopeRow(@"LeadAntiRevoke", @"UI_SCOPE_KEEP_TITLE", @"UI_SCOPE_KEEP_FOOTER");
+  LeadRow *bannerScope = LeadChatScopeRow(@"LeadDeletionBanner", @"UI_SCOPE_BANNER_TITLE", @"UI_SCOPE_BANNER_FOOTER");
+
+  LeadRow *exclusions = [LeadRow link:@"UI_EXCLUSIONS_TITLE" symbol:@"trash.circle" tap:^(UIViewController *host) {
+    [host.navigationController pushViewController:[LeadAntiRevokeExclusionsViewController new] animated:YES];
+  }];
+  exclusions.subtitleKey = @"UI_EXCLUSIONS_SUBTITLE";
+  exclusions.valueBlock = ^NSString * {
+    NSUInteger count = LeadAntiRevokeExcludedIds().count;
+    return count ? [NSString stringWithFormat:@"%lu", (unsigned long)count] : nil;
+  };
+
   LeadRow *messageLog = [LeadRow link:@"UI_MESSAGE_LOG" symbol:@"list.bullet.rectangle" tap:^(UIViewController *host) {
     [host.navigationController pushViewController:[LeadMessageLogViewController new] animated:YES];
   }];
@@ -498,6 +653,7 @@ NSArray<LeadPage *> *LeadFeaturePages(void) {
 
   LeadSection *bannerSection = [LeadSection title:nil rows:@[
     [LeadRow toggle:kDeletionBanner title:@"UI_DELETION_BANNER_TITLE" subtitle:@"UI_DELETION_BANNER_SUBTITLE" symbol:@"bell.badge"],
+    bannerScope,
   ]];
   bannerSection.footerKey = @"UI_BANNER_FOOTER";
 
@@ -507,6 +663,8 @@ NSArray<LeadPage *> *LeadFeaturePages(void) {
   messages.sections = @[
     [LeadSection title:nil rows:@[
       [LeadRow toggle:kAntiRevoke title:@"ANTI_REVOKE_TITLE" subtitle:@"ANTI_REVOKE_SUBTITLE" symbol:@"trash.slash"],
+      keepScope,
+      exclusions,
       [LeadRow toggle:kAntiEdit title:@"ANTI_EDIT_TITLE" subtitle:@"ANTI_EDIT_SUBTITLE" symbol:@"pencil.slash"],
       [LeadRow toggle:kProfileChangesLog title:@"UI_PROFILE_LOG_TITLE" subtitle:@"UI_PROFILE_LOG_SUBTITLE" symbol:@"person.text.rectangle"],
       messageLog,

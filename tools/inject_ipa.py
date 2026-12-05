@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-# Puts Lead.dylib into a Telegram IPA: into the app itself and into its
-# notification service extension, so the extension gets Lead's app-group fix
-# (SideloadFix.m) and can read the account to show real notifications.
+# Puts Lead.dylib into a Telegram IPA: into the app itself, its notification
+# service extension (SideloadFix + Anti-Revoke/service-push handling), and its
+# share extension (SideloadFix + ShareExtensionFix memory/photo fixes).
 # Sign the result as usual, WITHOUT adding Lead.dylib again in the signer.
+#
+# Swiftgram's share extension gets Lead too, for ShareExtensionFix.m (its photo path
+# decodes whole frames and runs out of memory); other clients' share extensions don't.
 #
 #   python3 tools/inject_ipa.py Telegram.ipa [-o Telegram-Lead.ipa] [--dylib Lead.dylib]
 #                               [--all-extensions] [--remove sideloadFixer] [--extra other.dylib]
+#
+# --remove NAME takes a dylib out of an IPA someone else already injected: its load
+# commands go from the app and every extension, and its file from Frameworks. An old
+# Lead goes the same way (--remove Lead.dylib) and the new one is linked as usual.
 #
 # Extra dylibs that link CydiaSubstrate.framework get it copied into Frameworks
 # (--substrate).
@@ -168,6 +175,58 @@ def add_extra(app, executable, dylib, substrate):
     return notes
 
 
+def strip_binary(binary, remove):
+    """Only drops load commands (for extensions Lead isn't linked into)."""
+    data = bytearray(open(binary, 'rb').read())
+    notes = []
+    for needle in remove:
+        for removed in remove_dylibs(data, needle):
+            notes.append('removed ' + removed)
+    if notes:
+        mode = os.stat(binary).st_mode
+        open(binary, 'wb').write(data)
+        os.chmod(binary, mode)
+    return notes
+
+
+def remove_files(app, remove):
+    """Deletes removed dylibs from Frameworks, and CydiaSubstrate once nothing links it."""
+    frameworks = os.path.join(app, 'Frameworks')
+    notes = []
+    for item in sorted(os.listdir(frameworks)):
+        # The new Lead.dylib was copied in already; an old one was just overwritten.
+        if item == 'Lead.dylib' or not item.endswith(('.dylib', '.framework')):
+            continue
+        if any(needle.lower() in item.lower() for needle in remove):
+            path = os.path.join(frameworks, item)
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+            notes.append('deleted Frameworks/' + item)
+    substrate = os.path.join(frameworks, 'CydiaSubstrate.framework')
+    if os.path.isdir(substrate):
+        binaries = [os.path.join(frameworks, f) for f in os.listdir(frameworks) if f.endswith('.dylib')]
+        binaries.append(bundle_executable(app)[0])
+        plugins = os.path.join(app, 'PlugIns')
+        for name in os.listdir(plugins) if os.path.isdir(plugins) else []:
+            if name.endswith('.appex'):
+                binaries.append(bundle_executable(os.path.join(plugins, name))[0])
+        if not any('CydiaSubstrate.framework' in n for b in binaries for n in linked_dylibs(bytearray(open(b, 'rb').read()))):
+            shutil.rmtree(substrate)
+            notes.append('deleted Frameworks/CydiaSubstrate.framework (nothing links it any more)')
+    return notes
+
+
+def has_swiftgram_share_fix_target(app):
+    """Swiftgram's share path (TGItemProviderSignals' sgSignalForImageItemProvider) is
+    what ShareExtensionFix.m hooks; it lives in TelegramUI."""
+    frameworks = os.path.join(app, 'Frameworks')
+    for name in os.listdir(frameworks) if os.path.isdir(frameworks) else []:
+        if name.endswith('UIFramework.framework'):
+            binary = os.path.join(frameworks, name, name[:-len('.framework')])
+            if os.path.isfile(binary) and b'sgSignalForImageItemProvider' in open(binary, 'rb').read():
+                return True
+    return False
+
+
 def bundle_executable(bundle):
     info = plistlib.load(open(os.path.join(bundle, 'Info.plist'), 'rb'))
     return os.path.join(bundle, info['CFBundleExecutable']), info
@@ -176,11 +235,11 @@ def bundle_executable(bundle):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     default_dylib = os.path.join(here, '..', '.theos', '_', 'Library', 'MobileSubstrate', 'DynamicLibraries', 'Lead.dylib')
-    parser = argparse.ArgumentParser(description='Inject Lead.dylib into a Telegram IPA and its notification extension.')
+    parser = argparse.ArgumentParser(description='Inject Lead.dylib into a Telegram IPA and its notification/share extensions.')
     parser.add_argument('ipa')
     parser.add_argument('-o', '--output')
     parser.add_argument('--dylib', default=default_dylib)
-    parser.add_argument('--all-extensions', action='store_true', help='inject into every extension, not just notifications')
+    parser.add_argument('--all-extensions', action='store_true', help='inject into every extension, not just notifications and share')
     parser.add_argument('--remove', action='append', default=[], metavar='NAME',
                         help='drop already injected dylibs whose path contains NAME (e.g. sideloadFixer)')
     parser.add_argument('--extra', action='append', default=[], metavar='DYLIB',
@@ -214,6 +273,7 @@ def main():
                 print('  ' + note)
 
         plugins = os.path.join(app, 'PlugIns')
+        share_fix = has_swiftgram_share_fix_target(app)
         injected_nse = False
         for name in sorted(os.listdir(plugins)) if os.path.isdir(plugins) else []:
             appex = os.path.join(plugins, name)
@@ -222,7 +282,13 @@ def main():
             executable, info = bundle_executable(appex)
             point = info.get('NSExtension', {}).get('NSExtensionPointIdentifier', '')
             is_nse = point == 'com.apple.usernotifications.service'
-            if not (is_nse or args.all_extensions):
+            is_share = point == 'com.apple.share-services' and share_fix
+            if not (is_nse or is_share or args.all_extensions):
+                notes = strip_binary(executable, args.remove) if args.remove else []
+                if notes:
+                    print('PlugIns/%s (%s):' % (name, point or 'extension'))
+                    for note in notes:
+                        print('  ' + note)
                 continue
             print('PlugIns/%s (%s):' % (name, point or 'extension'))
             # Extensions live in <app>/PlugIns/<x>.appex/, the app's Frameworks two levels up.
@@ -231,6 +297,9 @@ def main():
             injected_nse = injected_nse or is_nse
         if not injected_nse:
             print('warning: no notification service extension found; notifications stay as they are')
+        if args.remove:
+            for note in remove_files(app, args.remove):
+                print(note)
 
         if os.path.exists(output):
             os.remove(output)

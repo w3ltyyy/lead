@@ -3,11 +3,25 @@
 # submodules/TelegramApi/swift_scheme.tl, in the same format Telegram's own generator
 # used before 13.1 (Telegram now ships a table-driven engine instead).
 #
-#   python3 tools/gen_api.py <Telegram-iOS>/submodules/TelegramApi/swift_scheme.tl Sources/tgapi/api_sources [--full] [--extra tools/schema_extra_233.json]
+#   python3 tools/gen_api.py <Telegram-iOS>/submodules/TelegramApi/swift_scheme.tl Sources/tgapi/api_sources [--full]
+#                            [--extra file.json] [--legacy older.tl]...
+#
+# Normally run through tools/update_api.py, which downloads the schemas, keeps the
+# legacy layers in tools/api_state.json and is run daily by .github/workflows/api-update.yml.
+#
+# Current command (Telegram 13.5, layer 236, still reading 232/233 clients):
+#   git -C <Telegram-iOS> show release-13.5:submodules/TelegramApi/swift_scheme.tl > 236.tl
+#   git -C <Telegram-iOS> show release-13.1.1:submodules/TelegramApi/swift_scheme.tl > 232.tl
+#   python3 tools/gen_api.py 236.tl Sources/tgapi/api_sources --legacy 232.tl --legacy tools/schema_extra_233.json
 #
 # --extra adds constructors a released client has but the public repository doesn't
-# yet (recovered from the IPA with tools/extract_schema.py). They only ever add to
-# what Lead can parse, so older clients keep working.
+# yet (recovered from the IPA with tools/extract_schema.py).
+#
+# --legacy <older .tl or .json> (repeatable) keeps clients on an older layer working.
+# Telegram, Turrit, Swiftgram and Nagram don't move to a new layer together, and the
+# server answers each in its own layer. When an older layer has a constructor under a
+# different id with fewer fields, its id parses into the same Cons class (missing
+# fields nil) and serializes back under the id it came with.
 #
 # Use swift_scheme.tl, not the schema.json next to it: Telegram's build generates
 # from the .tl, and the .json lags behind (in 13.1.1 channel, channelFull and
@@ -255,6 +269,7 @@ class Ctor:
         self.type = c['type']
         self.params = [Param(p['name'], p['type']) for p in c['params']]
         self.fields = [p for p in self.params if not p.is_true]
+        self.legacy = []  # older layers' versions of this constructor (Ctor)
 
 
 def gen_type(tl, ctors):
@@ -276,6 +291,9 @@ def gen_type(tl, ctors):
         for p in c.fields:
             L.append('                self.%s = %s' % (p.field, p.field))
         L.append('            }')
+        if c.legacy:
+            L.append('            // Set when parsed from an older layer: serialize writes that layout back.')
+            L.append('            public var legacyConstructor: Int32 = 0')
         if FULL:
             L.append('            public func descriptionFields() -> (String, [(String, ConstructorParameterDescription)]) {')
             L.append('                return ("%s", %s)' % (c.name, desc_list(c.params, 'self.')))
@@ -294,6 +312,14 @@ def gen_type(tl, ctors):
             L.append('            case .%s(let _data):' % c.name)
         else:
             L.append('            case .%s:' % c.name)
+        for old in c.legacy:
+            L.append('                if _data.legacyConstructor == %d {' % old.id)
+            L.append('                    if boxed {')
+            L.append('                        buffer.appendInt32(%d)' % old.id)
+            L.append('                    }')
+            L += ser_params(old.params, '_data.', '_data.', 20)
+            L.append('                    break')
+            L.append('                }')
         L.append('                if boxed {')
         L.append('                    buffer.appendInt32(%d)' % c.id)
         L.append('                }')
@@ -316,52 +342,73 @@ def gen_type(tl, ctors):
         L.append('        }')
     L.append('')
     for c in ctors:
-        L.append('        public static func parse_%s(_ reader: BufferReader) -> %s? {' % (c.name, name))
-        if not c.fields:
-            L.append('            return %s.%s' % (full, c.name))
-            L.append('        }')
-            continue
-        idx = {}
-        n = 0
-        for p in c.params:
-            if p.is_true:
-                continue
-            n += 1
-            idx[p.name] = n
-        for p in c.params:
-            if p.is_true:
-                continue
-            k = idx[p.name]
-            var = '_%d' % k
-            L.append('            var %s: %s?' % (var, p.swift))
-            if p.flag:
-                fk = idx[p.flag[0]]
-                L.append('            if Int(_%d ?? 0) & Int(1 << %d) != 0 {' % (fk, p.flag[1]))
-                L += parse_value(p, var, 16)
-                L.append('            }')
-            else:
-                L += parse_value(p, var, 12)
-        conds = []
-        for p in c.params:
-            if p.is_true:
-                continue
-            k = idx[p.name]
-            if p.flag:
-                fk = idx[p.flag[0]]
-                L.append('            let _c%d = (Int(_%d ?? 0) & Int(1 << %d) == 0) || _%d != nil' % (k, fk, p.flag[1], k))
-            else:
-                L.append('            let _c%d = _%d != nil' % (k, k))
-            conds.append('_c%d' % k)
-        L.append('            if %s {' % ' && '.join(conds))
-        args = ', '.join('%s: _%d%s' % (p.arg, idx[p.name], '' if p.flag else '!') for p in c.fields)
-        L.append('                return %s.%s(Cons_%s(%s))' % (full, c.name, c.name, args))
-        L.append('            }')
-        L.append('            else {')
-        L.append('                return nil')
-        L.append('            }')
-        L.append('        }')
+        L += gen_parse(c, c, name, full, 'parse_%s' % c.name)
+        for old in c.legacy:
+            L += gen_parse(c, old, name, full, 'parse_%s_%08x' % (c.name, old.id & 0xffffffff))
     L.append('    }')
     L.append('}')
+    return L
+
+
+def gen_parse(c, layout, name, full, func):
+    """Parses `layout` (c itself, or an older version of it) into c's Cons class."""
+    L = ['        public static func %s(_ reader: BufferReader) -> %s? {' % (func, name)]
+    if not c.fields:
+        L.append('            return %s.%s' % (full, c.name))
+        L.append('        }')
+        return L
+    idx = {}
+    n = 0
+    for p in layout.params:
+        if p.is_true:
+            continue
+        n += 1
+        idx[p.name] = n
+    for p in layout.params:
+        if p.is_true:
+            continue
+        k = idx[p.name]
+        var = '_%d' % k
+        L.append('            var %s: %s?' % (var, p.swift))
+        if p.flag:
+            fk = idx[p.flag[0]]
+            L.append('            if Int(_%d ?? 0) & Int(1 << %d) != 0 {' % (fk, p.flag[1]))
+            L += parse_value(p, var, 16)
+            L.append('            }')
+        else:
+            L += parse_value(p, var, 12)
+    conds = []
+    for p in layout.params:
+        if p.is_true:
+            continue
+        k = idx[p.name]
+        if p.flag:
+            fk = idx[p.flag[0]]
+            L.append('            let _c%d = (Int(_%d ?? 0) & Int(1 << %d) == 0) || _%d != nil' % (k, fk, p.flag[1], k))
+        else:
+            L.append('            let _c%d = _%d != nil' % (k, k))
+        conds.append('_c%d' % k)
+    L.append('            if %s {' % (' && '.join(conds) or 'true'))
+    args = []
+    for p in c.fields:
+        if p.name in idx:
+            args.append('%s: _%d%s' % (p.arg, idx[p.name], '' if p.flag else '!'))
+        elif p.flag:
+            args.append('%s: nil' % p.arg)
+        else:
+            # A flags word the older layout didn't have yet.
+            args.append('%s: 0' % p.arg)
+    if layout is c:
+        L.append('                return %s.%s(Cons_%s(%s))' % (full, c.name, c.name, ', '.join(args)))
+    else:
+        L.append('                let _result = Cons_%s(%s)' % (c.name, ', '.join(args)))
+        L.append('                _result.legacyConstructor = %d' % layout.id)
+        L.append('                return %s.%s(_result)' % (full, c.name))
+    L.append('            }')
+    L.append('            else {')
+    L.append('                return nil')
+    L.append('            }')
+    L.append('        }')
     return L
 
 
@@ -431,13 +478,19 @@ def type_sort_key(tl):
 EXTRA = None
 
 
-def load(schema_path):
-    if schema_path.endswith('.tl'):
+def read_schema(path):
+    if path.endswith('.tl'):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from tl_to_json import convert
-        s = convert(schema_path)
-    else:
-        s = json.load(open(schema_path))
+        return convert(path)
+    return json.load(open(path))
+
+
+LEGACY = []
+
+
+def load(schema_path):
+    s = read_schema(schema_path)
     if EXTRA:
         known = {c['id'] for c in s['constructors']}
         s['constructors'] += [c for c in json.load(open(EXTRA))['constructors'] if c['id'] not in known]
@@ -446,6 +499,26 @@ def load(schema_path):
         if c['type'] in SKIP_TYPES or c['predicate'] in ('vector', 'true', 'error', 'null'):
             continue
         types.setdefault(c['type'], []).append(Ctor(c))
+    # Older layers: a constructor whose id differs from the current one becomes a
+    # legacy layout of it, when its fields are a subset in the same order and every
+    # field it lacks is optional (or a flags word).
+    by_name = {c.predicate: c for ctors in types.values() for c in ctors}
+    known_ids = {c.id for ctors in types.values() for c in ctors}
+    for path in LEGACY:
+        for raw in read_schema(path)['constructors']:
+            old = Ctor(raw)
+            cur = by_name.get(old.predicate)
+            if not cur or old.id in known_ids:
+                continue
+            cur_params = [(p.name, p.raw) for p in cur.params]
+            it = iter(cur_params)
+            if not all(any(q == (p.name, p.raw) for q in it) for p in old.params):
+                sys.exit('legacy %s: fields are not a subset of the current ones' % old.predicate)
+            missing = [p for p in cur.params if (p.name, p.raw) not in [(o.name, o.raw) for o in old.params]]
+            if any(not p.flag and not p.is_flags for p in missing):
+                sys.exit('legacy %s: the current layout adds a required field' % old.predicate)
+            cur.legacy.append(old)
+            known_ids.add(old.id)
     methods = []
     for m in s['methods']:
         if m['type'] == 'X' or any(p['type'] in ('!X', 'X') for p in m['params']):
@@ -494,6 +567,8 @@ def gen_header(types, methods):
     for t in sorted(types, key=type_sort_key):
         for c in sorted(types[t], key=lambda c: c.name):
             L.append('    dict[%d] = { return Api.%s.parse_%s($0) }' % (c.id, t, c.name))
+            for old in c.legacy:
+                L.append('    dict[%d] = { return Api.%s.parse_%s_%08x($0) }' % (old.id, t, c.name, old.id & 0xffffffff))
     L.append('    return dict')
     L.append('}()')
     return L
@@ -509,6 +584,10 @@ def write(path, lines):
 def main():
     global FULL, EXTRA
     argv = sys.argv[1:]
+    while '--legacy' in argv:
+        i = argv.index('--legacy')
+        LEGACY.append(argv[i + 1])
+        del argv[i:i + 2]
     if '--extra' in argv:
         i = argv.index('--extra')
         EXTRA = argv[i + 1]

@@ -216,6 +216,40 @@ extension Api {
                 self.totalAmount = totalAmount
             }
         }
+        class Cons_updateBotProfileWidget: TypeConstructorDescription {
+            var flags: Int32
+            var botId: Int64
+            var widget: Api.BotProfileWidget?
+            init(flags: Int32, botId: Int64, widget: Api.BotProfileWidget?) {
+                self.flags = flags
+                self.botId = botId
+                self.widget = widget
+            }
+        }
+        class Cons_updateBotProfileWidgetData: TypeConstructorDescription {
+            var botId: Int64
+            var chatData: String
+            init(botId: Int64, chatData: String) {
+                self.botId = botId
+                self.chatData = chatData
+            }
+        }
+        class Cons_updateBotProfileWidgetQuery: TypeConstructorDescription {
+            var flags: Int32
+            var queryId: Int64
+            var queryType: Api.WidgetQueryType
+            var userId: Int64
+            var data: Buffer
+            var walletCard: Api.wallet.Card?
+            init(flags: Int32, queryId: Int64, queryType: Api.WidgetQueryType, userId: Int64, data: Buffer, walletCard: Api.wallet.Card?) {
+                self.flags = flags
+                self.queryId = queryId
+                self.queryType = queryType
+                self.userId = userId
+                self.data = data
+                self.walletCard = walletCard
+            }
+        }
         class Cons_updateBotPurchasedPaidMedia: TypeConstructorDescription {
             var userId: Int64
             var payload: String
@@ -416,11 +450,17 @@ extension Api {
             var flags: Int32
             var channelId: Int64
             var pts: Int32?
-            init(flags: Int32, channelId: Int64, pts: Int32?) {
+            var lastMsgId: Int32?
+            var lastMsgDate: Int32?
+            init(flags: Int32, channelId: Int64, pts: Int32?, lastMsgId: Int32?, lastMsgDate: Int32?) {
                 self.flags = flags
                 self.channelId = channelId
                 self.pts = pts
+                self.lastMsgId = lastMsgId
+                self.lastMsgDate = lastMsgDate
             }
+            // Set when parsed from an older layer: serialize writes that layout back.
+            var legacyConstructor: Int32 = 0
         }
         class Cons_updateChannelUserTyping: TypeConstructorDescription {
             var flags: Int32
@@ -1332,6 +1372,20 @@ extension Api {
                 self.maxId = maxId
             }
         }
+        class Cons_updateReadFeed: TypeConstructorDescription {
+            var flags: Int32
+            var filterId: Int32
+            var maxPosition: Api.FeedPosition
+            var unreadCount: Int32?
+            var unreadMutedCount: Int32?
+            init(flags: Int32, filterId: Int32, maxPosition: Api.FeedPosition, unreadCount: Int32?, unreadMutedCount: Int32?) {
+                self.flags = flags
+                self.filterId = filterId
+                self.maxPosition = maxPosition
+                self.unreadCount = unreadCount
+                self.unreadMutedCount = unreadMutedCount
+            }
+        }
         class Cons_updateReadHistoryInbox: TypeConstructorDescription {
             var flags: Int32
             var folderId: Int32?
@@ -1694,6 +1748,9 @@ extension Api {
         case updateBotMessageReactions(Cons_updateBotMessageReactions)
         case updateBotNewBusinessMessage(Cons_updateBotNewBusinessMessage)
         case updateBotPrecheckoutQuery(Cons_updateBotPrecheckoutQuery)
+        case updateBotProfileWidget(Cons_updateBotProfileWidget)
+        case updateBotProfileWidgetData(Cons_updateBotProfileWidgetData)
+        case updateBotProfileWidgetQuery(Cons_updateBotProfileWidgetQuery)
         case updateBotPurchasedPaidMedia(Cons_updateBotPurchasedPaidMedia)
         case updateBotShippingQuery(Cons_updateBotShippingQuery)
         case updateBotStarsSubscription(Cons_updateBotStarsSubscription)
@@ -1807,6 +1864,7 @@ extension Api {
         case updateReadChannelOutbox(Cons_updateReadChannelOutbox)
         case updateReadFeaturedEmojiStickers
         case updateReadFeaturedStickers
+        case updateReadFeed(Cons_updateReadFeed)
         case updateReadHistoryInbox(Cons_updateReadHistoryInbox)
         case updateReadHistoryOutbox(Cons_updateReadHistoryOutbox)
         case updateReadMessagesContents(Cons_updateReadMessagesContents)
@@ -2071,6 +2129,36 @@ extension Api {
                 serializeString(_data.currency, buffer: buffer, boxed: false)
                 serializeInt64(_data.totalAmount, buffer: buffer, boxed: false)
                 break
+            case .updateBotProfileWidget(let _data):
+                if boxed {
+                    buffer.appendInt32(-1899234323)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.botId, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    _data.widget!.serialize(buffer, true)
+                }
+                break
+            case .updateBotProfileWidgetData(let _data):
+                if boxed {
+                    buffer.appendInt32(-389670232)
+                }
+                serializeInt64(_data.botId, buffer: buffer, boxed: false)
+                serializeString(_data.chatData, buffer: buffer, boxed: false)
+                break
+            case .updateBotProfileWidgetQuery(let _data):
+                if boxed {
+                    buffer.appendInt32(-1444874970)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt64(_data.queryId, buffer: buffer, boxed: false)
+                _data.queryType.serialize(buffer, true)
+                serializeInt64(_data.userId, buffer: buffer, boxed: false)
+                serializeBytes(_data.data, buffer: buffer, boxed: false)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    _data.walletCard!.serialize(buffer, true)
+                }
+                break
             case .updateBotPurchasedPaidMedia(let _data):
                 if boxed {
                     buffer.appendInt32(675009298)
@@ -2239,13 +2327,30 @@ extension Api {
                 }
                 break
             case .updateChannelTooLong(let _data):
+                if _data.legacyConstructor == 277713951 {
+                    if boxed {
+                        buffer.appendInt32(277713951)
+                    }
+                    serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                    serializeInt64(_data.channelId, buffer: buffer, boxed: false)
+                    if Int(_data.flags) & Int(1 << 0) != 0 {
+                        serializeInt32(_data.pts!, buffer: buffer, boxed: false)
+                    }
+                    break
+                }
                 if boxed {
-                    buffer.appendInt32(277713951)
+                    buffer.appendInt32(256790106)
                 }
                 serializeInt32(_data.flags, buffer: buffer, boxed: false)
                 serializeInt64(_data.channelId, buffer: buffer, boxed: false)
                 if Int(_data.flags) & Int(1 << 0) != 0 {
                     serializeInt32(_data.pts!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeInt32(_data.lastMsgId!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 1) != 0 {
+                    serializeInt32(_data.lastMsgDate!, buffer: buffer, boxed: false)
                 }
                 break
             case .updateChannelUserTyping(let _data):
@@ -3196,6 +3301,20 @@ extension Api {
                     buffer.appendInt32(1461528386)
                 }
                 break
+            case .updateReadFeed(let _data):
+                if boxed {
+                    buffer.appendInt32(1951948721)
+                }
+                serializeInt32(_data.flags, buffer: buffer, boxed: false)
+                serializeInt32(_data.filterId, buffer: buffer, boxed: false)
+                _data.maxPosition.serialize(buffer, true)
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeInt32(_data.unreadCount!, buffer: buffer, boxed: false)
+                }
+                if Int(_data.flags) & Int(1 << 0) != 0 {
+                    serializeInt32(_data.unreadMutedCount!, buffer: buffer, boxed: false)
+                }
+                break
             case .updateReadHistoryInbox(let _data):
                 if boxed {
                     buffer.appendInt32(-1635468135)
@@ -3997,6 +4116,73 @@ extension Api {
                 return nil
             }
         }
+        static func parse_updateBotProfileWidget(_ reader: BufferReader) -> Update? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Api.BotProfileWidget?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                if let signature = reader.readInt32() {
+                    _3 = Api.parse(reader, signature: signature) as? Api.BotProfileWidget
+                }
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
+            if _c1 && _c2 && _c3 {
+                return Api.Update.updateBotProfileWidget(Cons_updateBotProfileWidget(flags: _1!, botId: _2!, widget: _3))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_updateBotProfileWidgetData(_ reader: BufferReader) -> Update? {
+            var _1: Int64?
+            _1 = reader.readInt64()
+            var _2: String?
+            _2 = parseString(reader)
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            if _c1 && _c2 {
+                return Api.Update.updateBotProfileWidgetData(Cons_updateBotProfileWidgetData(botId: _1!, chatData: _2!))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_updateBotProfileWidgetQuery(_ reader: BufferReader) -> Update? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Api.WidgetQueryType?
+            if let signature = reader.readInt32() {
+                _3 = Api.parse(reader, signature: signature) as? Api.WidgetQueryType
+            }
+            var _4: Int64?
+            _4 = reader.readInt64()
+            var _5: Buffer?
+            _5 = parseBytes(reader)
+            var _6: Api.wallet.Card?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                if let signature = reader.readInt32() {
+                    _6 = Api.parse(reader, signature: signature) as? Api.wallet.Card
+                }
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = _4 != nil
+            let _c5 = _5 != nil
+            let _c6 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _6 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 && _c6 {
+                return Api.Update.updateBotProfileWidgetQuery(Cons_updateBotProfileWidgetQuery(flags: _1!, queryId: _2!, queryType: _3!, userId: _4!, data: _5!, walletCard: _6))
+            }
+            else {
+                return nil
+            }
+        }
         static func parse_updateBotPurchasedPaidMedia(_ reader: BufferReader) -> Update? {
             var _1: Int64?
             _1 = reader.readInt64()
@@ -4382,11 +4568,42 @@ extension Api {
             if Int(_1 ?? 0) & Int(1 << 0) != 0 {
                 _3 = reader.readInt32()
             }
+            var _4: Int32?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _4 = reader.readInt32()
+            }
+            var _5: Int32?
+            if Int(_1 ?? 0) & Int(1 << 1) != 0 {
+                _5 = reader.readInt32()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _4 != nil
+            let _c5 = (Int(_1 ?? 0) & Int(1 << 1) == 0) || _5 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 {
+                return Api.Update.updateChannelTooLong(Cons_updateChannelTooLong(flags: _1!, channelId: _2!, pts: _3, lastMsgId: _4, lastMsgDate: _5))
+            }
+            else {
+                return nil
+            }
+        }
+        static func parse_updateChannelTooLong_108d941f(_ reader: BufferReader) -> Update? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int64?
+            _2 = reader.readInt64()
+            var _3: Int32?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _3 = reader.readInt32()
+            }
             let _c1 = _1 != nil
             let _c2 = _2 != nil
             let _c3 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _3 != nil
             if _c1 && _c2 && _c3 {
-                return Api.Update.updateChannelTooLong(Cons_updateChannelTooLong(flags: _1!, channelId: _2!, pts: _3))
+                let _result = Cons_updateChannelTooLong(flags: _1!, channelId: _2!, pts: _3, lastMsgId: nil, lastMsgDate: nil)
+                _result.legacyConstructor = 277713951
+                return Api.Update.updateChannelTooLong(_result)
             }
             else {
                 return nil
@@ -6266,6 +6483,35 @@ extension Api {
         }
         static func parse_updateReadFeaturedStickers(_ reader: BufferReader) -> Update? {
             return Api.Update.updateReadFeaturedStickers
+        }
+        static func parse_updateReadFeed(_ reader: BufferReader) -> Update? {
+            var _1: Int32?
+            _1 = reader.readInt32()
+            var _2: Int32?
+            _2 = reader.readInt32()
+            var _3: Api.FeedPosition?
+            if let signature = reader.readInt32() {
+                _3 = Api.parse(reader, signature: signature) as? Api.FeedPosition
+            }
+            var _4: Int32?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _4 = reader.readInt32()
+            }
+            var _5: Int32?
+            if Int(_1 ?? 0) & Int(1 << 0) != 0 {
+                _5 = reader.readInt32()
+            }
+            let _c1 = _1 != nil
+            let _c2 = _2 != nil
+            let _c3 = _3 != nil
+            let _c4 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _4 != nil
+            let _c5 = (Int(_1 ?? 0) & Int(1 << 0) == 0) || _5 != nil
+            if _c1 && _c2 && _c3 && _c4 && _c5 {
+                return Api.Update.updateReadFeed(Cons_updateReadFeed(flags: _1!, filterId: _2!, maxPosition: _3!, unreadCount: _4, unreadMutedCount: _5))
+            }
+            else {
+                return nil
+            }
         }
         static func parse_updateReadHistoryInbox(_ reader: BufferReader) -> Update? {
             var _1: Int32?

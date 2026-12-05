@@ -171,6 +171,7 @@ class TLParser: NSObject {
             let saved = (UserDefaults.standard.array(forKey: selfDestructUdKey) as? [Int32]) ?? []
             _selfDestructingMessageIds.formUnion(saved)
             _selfDestructChannelKeys.formUnion((UserDefaults.standard.array(forKey: selfDestructChannelUdKey) as? [String]) ?? [])
+            _timedMediaIds.formUnion((UserDefaults.standard.array(forKey: timedMediaUdKey) as? [Int32]) ?? [])
         }
     }
 
@@ -1376,6 +1377,15 @@ class TLParser: NSObject {
     private static var _selfDestructChannelKeys = Set<String>()
     private static let selfDestructChannelUdKey = "LeadSelfDestructChannelKeys"
 
+    // Outside channels, the ids of view-once / timed media only. Opening one sends
+    // messages.readMessageContents and starts its timer on the server, so that call is
+    // held for these. The set above also holds auto-delete messages, whose timer runs
+    // from the send date: holding the call for them (or for every id, as before) also
+    // kept reactions and mentions unread on the server, since they're marked read with
+    // the same call.
+    private static var _timedMediaIds = Set<Int32>()
+    private static let timedMediaUdKey = "LeadTimedMediaMsgIds"
+
     private static var selfDestructingMessageIds: Set<Int32> {
         selfDestructQueue.sync { _selfDestructingMessageIds }
     }
@@ -1431,6 +1441,26 @@ class TLParser: NSObject {
         return selfDestructingMessageIds.contains(msgId.int32Value)
     }
 
+    @objc static func isTimedMediaMessage(_ msgId: NSNumber) -> Bool {
+        return selfDestructQueue.sync { _timedMediaIds.contains(msgId.int32Value) }
+    }
+
+    private static func addTimedMediaId(_ id: Int32) {
+        guard id != 0 else { return }
+        if isExtension {
+            bridgeHandoff("m \(id)")
+            selfDestructQueue.async(flags: .barrier) { _timedMediaIds.insert(id) }
+            return
+        }
+        selfDestructQueue.async(flags: .barrier) {
+            guard _timedMediaIds.insert(id).inserted else { return }
+            var saved = (UserDefaults.standard.array(forKey: timedMediaUdKey) as? [Int32]) ?? []
+            saved.append(id)
+            if saved.count > 1000 { saved.removeFirst(saved.count - 1000) }
+            UserDefaults.standard.set(saved, forKey: timedMediaUdKey)
+        }
+    }
+
     @objc(isMessageSelfDestructing:channelId:)
     static func isMessageSelfDestructing(_ msgId: NSNumber, channelId: Int64) -> Bool {
         return isSelfDestructing(id: msgId.int32Value, channelId: channelId)
@@ -1460,6 +1490,7 @@ class TLParser: NSObject {
     private static func stripTTLMedia(_ media: Api.MessageMedia, messageId: Int32, channelId: Int64? = nil) -> Bool {
         guard UserDefaults.standard.bool(forKey: "LeadAntiSelfDestruct"), mediaHasTTL(media) else { return false }
         addSelfDestructId(messageId, channelId: channelId)
+        if channelId == nil { addTimedMediaId(messageId) }
         compatCount("ttl")
         switch media {
         case let .messageMediaPhoto(data):
@@ -2573,6 +2604,75 @@ extension TLParser {
         scheduleRecentSave()
     }
 
+    // MARK: Chat kinds ("private" / "group" / "channel")
+    //
+    // Anti-Revoke and the deletion banner can be limited to some kinds of chat.
+    // Supergroups are channels in the API; observePeers notes which ones are groups.
+
+    private static let scopeSuffixes = ["private": "Private", "group": "Groups", "channel": "Channels"]
+    private static let allChatKinds = ["private", "group", "channel"]
+
+    /// Unset means on: the keys are registered in the app, but not in an old extension bridge.
+    static func scopeOn(_ prefix: String, _ kind: String) -> Bool {
+        guard let suffix = scopeSuffixes[kind] else { return true }
+        return (UserDefaults.standard.object(forKey: prefix + suffix) as? NSNumber)?.boolValue ?? true
+    }
+
+    /// What a chat can be: one kind when known, two when not (a supergroup or channel
+    /// Lead hasn't seen, or a deletion with no known chat at all). Called on logQueue.
+    private static func possibleChatKinds(tag: String?, inChannel: Bool) -> [String] {
+        if let tag = tag {
+            if tag.hasPrefix("u") { return ["private"] }
+            if tag.hasPrefix("g") { return ["group"] }
+            if tag.hasPrefix("c"), let kind = peerNames[tag]?["kind"] { return [kind] }
+            if tag.hasPrefix("c") { return ["group", "channel"] }
+        }
+        return inChannel ? ["group", "channel"] : ["private", "group"]
+    }
+
+    @objc static func antiRevokeCoversAllChats() -> Bool {
+        return allChatKinds.allSatisfy { scopeOn("LeadAntiRevoke", $0) }
+    }
+
+    /// Hooks.xm, for each deleted id once Anti-Revoke is limited to some chats. When the
+    /// chat isn't known the deletion is kept if it could belong to a kept kind:
+    /// losing a message is worse than keeping one too many.
+    @objc(antiRevokeKeepsMessage:channelId:)
+    static func antiRevokeKeeps(_ id: Int32, channelId: Int64) -> Bool {
+        let kinds: [String]
+        if isLogging {
+            kinds = logQueue.sync { () -> [String] in
+                loadRecentIfNeeded()
+                return possibleChatKinds(tag: channelId != 0 ? "c\(channelId)" : globalIdPeers[id], inChannel: channelId != 0)
+            }
+        } else {
+            kinds = channelId != 0 ? ["group", "channel"] : ["private", "group"]
+        }
+        return kinds.contains { scopeOn("LeadAntiRevoke", $0) }
+    }
+
+    /// For the message log filter: "private" / "group" / "channel", nil when unknown.
+    @objc(chatKindForPeer:)
+    static func chatKind(forPeer tag: String) -> String? {
+        guard isLogging else { return nil }
+        return logQueue.sync { () -> String? in
+            loadRecentIfNeeded()
+            let kinds = possibleChatKinds(tag: tag, inChannel: tag.hasPrefix("c"))
+            return kinds.count == 1 ? kinds[0] : nil
+        }
+    }
+
+    /// Chat ("u…"/"g…") of a private / basic-group message id seen recently, for
+    /// Anti-Revoke exclusions (Hooks.xm). Nil when unknown, and always in the extension.
+    @objc(peerTagForGlobalId:)
+    static func peerTag(forGlobalId id: Int32) -> String? {
+        guard isLogging, id != 0 else { return nil }
+        return logQueue.sync { () -> String? in
+            loadRecentIfNeeded()
+            return globalIdPeers[id]
+        }
+    }
+
     static func observeMessages(_ messages: [Api.Message]) {
         guard isLogging else { return }
         var items: [(String, Int32, String)] = []
@@ -2623,8 +2723,13 @@ extension TLParser {
             case let .channel(data):
                 var info = ["name": data.title]
                 if let username = data.username { info["username"] = username }
+                // broadcast:flags.5, megagroup:flags.8
+                if data.flags & Int32(1 << 5) != 0 { info["kind"] = "channel" } else if data.flags & Int32(1 << 8) != 0 { info["kind"] = "group" }
                 found["c\(data.id)"] = info
-            case let .channelForbidden(data): found["c\(data.id)"] = ["name": data.title]
+            case let .channelForbidden(data):
+                var info = ["name": data.title]
+                if data.flags & Int32(1 << 5) != 0 { info["kind"] = "channel" } else if data.flags & Int32(1 << 8) != 0 { info["kind"] = "group" }
+                found["c\(data.id)"] = info
             default: break
             }
         }
@@ -2666,17 +2771,106 @@ extension TLParser {
         log.insert(entry, at: 0)
         if log.count > logLimit { log.removeLast(log.count - logLimit) }
         defaults.set(log, forKey: logUdKey)
-        let showBanner = entry["kind"] as? String == "deleted" && defaults.bool(forKey: "LeadDeletionBanner")
         DispatchQueue.main.async {
             NotificationCenter.default.post(name: NSNotification.Name("LeadMessageLogChanged"), object: nil)
-            if showBanner {
+        }
+        // Deletions wait a moment before their banner: a burst may turn out to be a
+        // cleared history, which gets one banner of its own instead of N.
+        if entry["kind"] as? String == "deleted" {
+            pendingDeletions.append((entry, wantsBanner(entry)))
+            schedulePendingDeletions()
+        }
+    }
+
+    // Called on logQueue. Limited to some chats: a deletion from an unknown chat shows
+    // only if every kind it could be is on.
+    private static func wantsBanner(_ entry: [String: Any]) -> Bool {
+        let bannerKinds = (entry["chat"] as? String).map { [$0] }
+            ?? possibleChatKinds(tag: entry["peer"] as? String, inChannel: (entry["peer"] as? String)?.hasPrefix("c") ?? false)
+        return UserDefaults.standard.bool(forKey: "LeadDeletionBanner") && bannerKinds.allSatisfy { scopeOn("LeadDeletionBanner", $0) }
+    }
+
+    // MARK: Cleared history
+    //
+    // When someone deletes the whole chat "for both", the server just deletes every
+    // message: updateDeleteMessages, often in several chunks right after each other,
+    // with nothing saying it was a history clear. Lead recognises it in private chats:
+    // a burst that removes every message it knows there that wasn't already deleted.
+
+    private static var pendingDeletions: [(entry: [String: Any], banner: Bool)] = []
+    private static var pendingFirstAt: TimeInterval = 0
+    private static var pendingLastAt: TimeInterval = 0
+    private static var pendingScheduled = false
+    private static let clearedMinimum = 3
+
+    // Called on logQueue: flushes after a second of quiet, or 4 s into a long burst.
+    private static func schedulePendingDeletions() {
+        let now = Date().timeIntervalSince1970
+        if pendingFirstAt == 0 { pendingFirstAt = now }
+        pendingLastAt = now
+        guard !pendingScheduled else { return }
+        pendingScheduled = true
+        func check() {
+            logQueue.asyncAfter(deadline: .now() + 0.4) {
+                let now = Date().timeIntervalSince1970
+                if now - pendingLastAt < 1.0 && now - pendingFirstAt < 4 { check(); return }
+                pendingScheduled = false
+                pendingFirstAt = 0
+                flushPendingDeletions()
+            }
+        }
+        check()
+    }
+
+    // Called on logQueue.
+    private static func flushPendingDeletions() {
+        let batch = pendingDeletions
+        pendingDeletions = []
+        var byPeer: [String: [Int32]] = [:]
+        for item in batch {
+            guard let tag = item.entry["peer"] as? String, tag.hasPrefix("u"), let id = item.entry["id"] as? Int32 else { continue }
+            byPeer[tag, default: []].append(id)
+        }
+        var cleared: Set<String> = []
+        var banners: [[String: Any]] = []
+        for (tag, ids) in byPeer where ids.count >= clearedMinimum && historyCleared(tag: tag, ids: Set(ids)) {
+            cleared.insert(tag)
+            var summary = entry(kind: "cleared", tag: tag, id: 0, text: nil, old: nil)
+            summary["count"] = ids.count
+            summary["chat"] = "private"
+            appendLogEntry(summary)
+            if batch.contains(where: { ($0.entry["peer"] as? String) == tag && $0.banner }) { banners.append(summary) }
+        }
+        for item in batch where item.banner {
+            if let tag = item.entry["peer"] as? String, cleared.contains(tag) { continue }
+            banners.append(item.entry)
+        }
+        guard !banners.isEmpty else { return }
+        DispatchQueue.main.async {
+            for entry in banners {
                 NotificationCenter.default.post(name: NSNotification.Name("LeadDeletionBanner"), object: nil, userInfo: entry)
             }
         }
     }
 
+    // Called on logQueue: true when ids take every message Lead knows in the chat that
+    // was still there (not deleted earlier, not deleted by you from this device).
+    private static func historyCleared(tag: String, ids: Set<Int32>) -> Bool {
+        let prefix = "\(tag):"
+        var alive = 0
+        for key in recentTexts.keys where key.hasPrefix(prefix) {
+            guard let id = Int32(key.dropFirst(prefix.count)) else { continue }
+            if ids.contains(id) { alive += 1; continue }
+            if ownDeletions[id] != nil || isDeleted(id: id, channelId: nil, peerTag: tag) { continue }
+            return false
+        }
+        return alive >= clearedMinimum
+    }
+
     private static func entry(kind: String, tag: String?, id: Int32, text: String?, old: String?) -> [String: Any] {
         var entry: [String: Any] = ["kind": kind, "id": id, "date": Date().timeIntervalSince1970]
+        let kinds = possibleChatKinds(tag: tag, inChannel: tag?.hasPrefix("c") ?? false)
+        if kinds.count == 1 { entry["chat"] = kinds[0] }
         if let tag = tag {
             entry["peer"] = tag
             if let info = peerNames[tag] {
@@ -2738,6 +2932,35 @@ extension TLParser {
         }
         if let before = old["photo"], let after = new["photo"], before != after {
             add(after == "none" ? "photo_removed" : "photo", nil, nil)
+        }
+    }
+
+    /// Chats Lead knows a name for, for the exclusions search:
+    /// [["peer": "c123", "name": …, "username": …, "chat": kind]].
+    @objc static func knownChats() -> NSArray {
+        guard isLogging else { return [] }
+        return logQueue.sync { () -> NSArray in
+            loadRecentIfNeeded()
+            var result: [[String: String]] = []
+            for (tag, info) in peerNames {
+                var item = info
+                item["peer"] = tag
+                let kinds = possibleChatKinds(tag: tag, inChannel: tag.hasPrefix("c"))
+                if kinds.count == 1 { item["chat"] = kinds[0] }
+                result.append(item)
+            }
+            return result as NSArray
+        }
+    }
+
+    /// Current name / username of a chat ("u…"/"g…"/"c…"), for log entries written
+    /// before Lead had seen it.
+    @objc(peerInfoForTag:)
+    static func peerInfo(forTag tag: String) -> NSDictionary? {
+        guard isLogging else { return nil }
+        return logQueue.sync { () -> NSDictionary? in
+            loadRecentIfNeeded()
+            return peerNames[tag].map { $0 as NSDictionary }
         }
     }
 
@@ -3111,8 +3334,11 @@ extension TLParser {
     static let isExtension = Bundle.main.bundlePath.hasSuffix(".appex")
 
     private static let bridgedKeys = ["LeadAntiRevoke", "LeadAntiSelfDestruct", "LeadAntiAutoDelete", "disableForwardRestriction",
-                                      "LeadHideTTLLabel", "LeadShowIosRestricted"]
-    private static let bridgedLists = ["LeadSelfDestructMsgIds", "LeadSelfDestructChannelKeys"]
+                                      "LeadHideTTLLabel", "LeadShowIosRestricted",
+                                      "LeadAntiRevokePrivate", "LeadAntiRevokeGroups", "LeadAntiRevokeChannels"]
+    // Bridged, but on their own they leave nothing for the extension to patch.
+    private static let inertBridgedKeys: Set<String> = ["LeadHideTTLLabel", "LeadAntiRevokePrivate", "LeadAntiRevokeGroups", "LeadAntiRevokeChannels"]
+    private static let bridgedLists = ["LeadSelfDestructMsgIds", "LeadSelfDestructChannelKeys", "LeadAntiRevokeExcludedChannels"]
     private static let bridgeQueue = DispatchQueue(label: "com.lead.bridge")
 
     private static func bridgeFile(_ name: String) -> String? {
@@ -3134,7 +3360,7 @@ extension TLParser {
         guard let path = bridgeFile("settings.plist"),
               let values = NSDictionary(contentsOfFile: path) as? [String: Any] else { return false }
         UserDefaults.standard.register(defaults: values)
-        return bridgedKeys.contains { $0 != "LeadHideTTLLabel" && (values[$0] as? Bool) == true }
+        return bridgedKeys.contains { !inertBridgedKeys.contains($0) && (values[$0] as? Bool) == true }
     }
 
     fileprivate static func bridgeHandoff(_ line: String) {
@@ -3169,6 +3395,8 @@ extension TLParser {
                     deleted.append(NSNumber(value: id))
                 } else if parts[0] == "t" {
                     addSelfDestructId(id, channelId: channelId)
+                } else if parts[0] == "m" {
+                    addTimedMediaId(id)
                 }
             }
             guard !deleted.isEmpty else { return }

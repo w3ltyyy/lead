@@ -66,6 +66,25 @@ NSString *LeadRegistrationEstimate(long long userId);
 // Settings transfer through the clipboard (JSON).
 void LeadExportSettings(UIViewController *host);
 void LeadImportSettings(UIViewController *host);
+// Every setting export, import and sync carry over.
+NSArray<NSString *> *LeadTransferableKeys(void);
+
+// Lead updates from GitHub releases (LeadUpdates.m).
+// The newer release Lead knows of: version, url, notes (bullets in the menu's language); nil when current.
+NSDictionary *LeadAvailableUpdate(void);
+// Asks GitHub unless the last answer is younger than maxAge; done gets the newer release or nil (main queue).
+void LeadCheckForUpdates(NSTimeInterval maxAge, void (^done)(NSDictionary *update));
+// source: the view the sheet points at on iPad and newer iOS (nil: the middle of host).
+void LeadPresentUpdateOptions(UIViewController *host, UIView *source, NSDictionary *update);
+void LeadUpdatesStart(void);
+
+// Settings shared by all clients on the phone (LeadSync.m).
+void LeadSettingsSyncStart(void);
+void LeadSettingsSyncNow(void);
+BOOL LeadSettingsSyncAvailable(void);
+// "Synced from Turrit, 5 min ago" or why it can't sync; nil before anything happened.
+NSString *LeadSettingsSyncStatus(void);
+
 // Reads the account's real 18+ setting into the switch, quietly.
 void LeadRefreshContentSettings(void);
 // Defined in Hooks.xm: MtProtoKit requests seen so far, and seconds since Lead loaded.
@@ -83,6 +102,10 @@ NSInteger LeadExtensionInjected(void);
 
 // What of Lead works with this client, checked live.
 @interface LeadCompatViewController : UITableViewController
+@end
+
+// Lead updates, sync between clients and settings export/import.
+@interface LeadUpdatesSyncViewController : UITableViewController
 @end
 
 // A page of LeadSections (Messages, Content, Ghost Mode, …).
@@ -107,3 +130,15 @@ NSInteger LeadExtensionInjected(void);
 // Deleted / edited messages recorded by Anti-Revoke and Anti-Edit.
 @interface LeadMessageLogViewController : UITableViewController
 @end
+
+// Chats excluded from Anti-Revoke: channel ids, or "g…"/"u…" for basic groups / private chats.
+@interface LeadAntiRevokeExclusionsViewController : UITableViewController
+@end
+BOOL LeadIsAntiRevokeExcluded(NSString *channelId);
+void LeadSetAntiRevokeExcluded(NSString *channelId, BOOL excluded, NSString *name);
+NSArray<NSString *> *LeadAntiRevokeExcludedIds(void);
+NSString *LeadAntiRevokeExclusionKey(NSString *peer);
+NSString *LeadTitleForLogEntry(NSDictionary *entry);
+// Cleared-history entries (kind "cleared", count): text and icon.
+NSString *LeadClearedText(NSDictionary *entry);
+NSString *LeadClearedSymbol(void);

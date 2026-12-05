@@ -19,9 +19,8 @@ typedef NS_ENUM(NSInteger, LeadHomeSection) {
 
 typedef NS_ENUM(NSInteger, LeadGeneralRow) {
   LeadGeneralRowCompat = 0,
+  LeadGeneralRowData,
   LeadGeneralRowLanguage,
-  LeadGeneralRowExport,
-  LeadGeneralRowImport,
   LeadGeneralRowCount
 };
 
@@ -54,6 +53,7 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
 @property (nonatomic, strong) UILabel *navTitleLabel;
 @property (nonatomic, strong) UILabel *emptySearchLabel;
 @property (nonatomic, strong) UIView *engineWarningCard;
+@property (nonatomic, strong) UIView *updateCard;
 @property (nonatomic, assign) BOOL didIntro;
 @property (nonatomic, assign) BOOL didAnimateRows;
 @property (nonatomic, assign) NSInteger appearOrder;
@@ -83,6 +83,7 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
   [self refreshStatusAnimated:NO];
   [self fetchAnnouncements];
   LeadRefreshContentSettings();
+  [self refreshUpdateCardWithMaxAge:3600];
 
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   [center addObserver:self selector:@selector(settingsChanged) name:LeadSettingsDidChangeNotification object:nil];
@@ -96,6 +97,7 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
 - (void)viewWillAppear:(BOOL)animated {
   [super viewWillAppear:animated];
   [self settingsChanged];
+  [self syncUpdateCard];
   [self refreshEngineWarning];
 }
 
@@ -393,16 +395,19 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
     if (indexPath.row == LeadGeneralRowCompat) {
       [cell configureTitle:LeadL(@"UI_COMPAT_TITLE") subtitle:LeadL(@"UI_COMPAT_SUBTITLE") symbol:@"checkmark.shield"];
       [cell showValue:nil chevron:YES];
+    } else if (indexPath.row == LeadGeneralRowData) {
+      // Updates, sync and settings transfer live on their own page; the row only says
+      // when a new version is out.
+      NSDictionary *update = LeadAvailableUpdate();
+      [cell configureTitle:LeadL(@"UI_DATA_TITLE")
+                  subtitle:update ? [NSString stringWithFormat:LeadL(@"UI_UPDATE_AVAILABLE"), update[@"version"]] : nil
+                    symbol:@"arrow.triangle.2.circlepath"];
+      [cell showValue:update ? nil : kLeadTweakVersion chevron:YES];
+      [cell.tile setActive:update != nil animated:NO];
     } else if (indexPath.row == LeadGeneralRowLanguage) {
       NSString *code = [[NSUserDefaults standardUserDefaults] stringForKey:@"LeadLanguage"] ?: @"en";
       [cell configureTitle:LeadL(@"LANGUAGE_SECTION_HEADER") subtitle:nil symbol:@"globe"];
       [cell showValue:LeadLanguageNames()[code] ?: code chevron:YES];
-    } else if (indexPath.row == LeadGeneralRowExport) {
-      [cell configureTitle:LeadL(@"UI_EXPORT") subtitle:LeadL(@"UI_EXPORT_SUBTITLE") symbol:@"square.and.arrow.up"];
-      [cell showValue:nil chevron:NO];
-    } else {
-      [cell configureTitle:LeadL(@"UI_IMPORT") subtitle:LeadL(@"UI_IMPORT_SUBTITLE") symbol:@"square.and.arrow.down"];
-      [cell showValue:nil chevron:NO];
     }
   } else {
     switch (indexPath.row) {
@@ -511,12 +516,10 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
   case LeadHomeSectionGeneral:
     if (indexPath.row == LeadGeneralRowCompat) {
       [self.navigationController pushViewController:[LeadCompatViewController new] animated:YES];
-    } else if (indexPath.row == LeadGeneralRowLanguage) {
-      [self.navigationController pushViewController:[LanguageSelector new] animated:YES];
-    } else if (indexPath.row == LeadGeneralRowExport) {
-      LeadExportSettings(self);
+    } else if (indexPath.row == LeadGeneralRowData) {
+      [self.navigationController pushViewController:[LeadUpdatesSyncViewController new] animated:YES];
     } else {
-      LeadImportSettings(self);
+      [self.navigationController pushViewController:[LanguageSelector new] animated:YES];
     }
     break;
   case LeadHomeSectionAbout:
@@ -566,6 +569,56 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
   self.navTitleLabel.alpha = MIN(1, MAX(0, (y - 90) / 30.0));
 }
 
+#pragma mark - Updates
+
+// Back from the updates page: the card follows the switch and what a manual check found.
+- (void)syncUpdateCard {
+  NSDictionary *update = [[NSUserDefaults standardUserDefaults] boolForKey:kLeadUpdateCheck] ? LeadAvailableUpdate() : nil;
+  if ((update != nil) != (self.updateCard != nil)) {
+    [self showUpdateCard:update];
+  } else {
+    [self reloadUpdateRow];
+  }
+}
+
+- (void)refreshUpdateCardWithMaxAge:(NSTimeInterval)maxAge {
+  if (![[NSUserDefaults standardUserDefaults] boolForKey:kLeadUpdateCheck]) return;
+  __weak typeof(self) weakSelf = self;
+  LeadCheckForUpdates(maxAge, ^(NSDictionary *update) {
+    [weakSelf showUpdateCard:update];
+  });
+}
+
+- (void)showUpdateCard:(NSDictionary *)update {
+  // Already showing this version (the menu asks on open and again when the check returns).
+  if (update && [self.updateCard.accessibilityIdentifier isEqualToString:update[@"version"]]) {
+    [self reloadUpdateRow];
+    return;
+  }
+  [self.updateCard removeFromSuperview];
+  self.updateCard = nil;
+  if (update) {
+    NSArray *notes = update[@"notes"];
+    NSString *message = notes.count ? [@"• " stringByAppendingString:[[notes subarrayWithRange:NSMakeRange(0, MIN(notes.count, (NSUInteger)3))] componentsJoinedByString:@"\n• "]]
+                                    : LeadL(@"UI_UPDATE_TAP");
+    self.updateCard = [self announcementCardWithTitle:[NSString stringWithFormat:LeadL(@"UI_UPDATE_AVAILABLE"), update[@"version"]]
+                                              message:message type:@"update" url:@"lead-update"];
+    self.updateCard.accessibilityIdentifier = update[@"version"];
+    [self.announcementStack insertArrangedSubview:self.updateCard atIndex:self.engineWarningCard ? 1 : 0];
+  }
+  [self reloadUpdateRow];
+  [self.view setNeedsLayout];
+  [self.view layoutIfNeeded];
+}
+
+- (void)reloadUpdateRow {
+  if (self.isSearching) return;
+  NSIndexPath *path = [NSIndexPath indexPathForRow:LeadGeneralRowData inSection:LeadHomeSectionGeneral];
+  if ([self.tableView numberOfSections] > LeadHomeSectionGeneral) {
+    [self.tableView reloadRowsAtIndexPaths:@[ path ] withRowAnimation:UITableViewRowAnimationNone];
+  }
+}
+
 #pragma mark - Announcements
 
 - (void)fetchAnnouncements {
@@ -592,13 +645,15 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
 
 - (void)showAnnouncements:(NSArray *)items {
   for (UIView *view in self.announcementStack.arrangedSubviews) {
-    if (view != self.engineWarningCard) [view removeFromSuperview];
+    if (view != self.engineWarningCard && view != self.updateCard) [view removeFromSuperview];
   }
   NSMutableArray<UIView *> *cards = [NSMutableArray array];
   for (NSDictionary *item in items) {
     if (![item isKindOfClass:[NSDictionary class]]) continue;
     // target_version: shown only to users below that version.
     NSString *target = [item[@"target_version"] isKindOfClass:[NSString class]] ? item[@"target_version"] : nil;
+    // The release check already says when an update is out.
+    if ([item[@"type"] isEqual:@"update"] && [[NSUserDefaults standardUserDefaults] boolForKey:kLeadUpdateCheck]) continue;
     if (target.length && [kLeadTweakVersion compare:target options:NSNumericSearch] != NSOrderedAscending) continue;
     NSString *url = [item[@"url"] isKindOfClass:[NSString class]] ? item[@"url"] : nil;
     UIView *card = [self announcementCardWithTitle:item[@"title"] message:item[@"message"] type:item[@"type"] url:url];
@@ -657,6 +712,9 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
                                                                        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightSemibold]]];
     chevron.tintColor = UIColor.tertiaryLabelColor;
     chevron.translatesAutoresizingMaskIntoConstraints = NO;
+    // Short texts would otherwise leave the chevron to fill the spare width.
+    [chevron setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [chevron setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [card addSubview:chevron];
     [NSLayoutConstraint activateConstraints:@[
       [chevron.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
@@ -693,6 +751,10 @@ static NSDictionary<NSString *, NSString *> *LeadLanguageNames(void) {
 
 - (void)announcementTapped:(UIControl *)card {
   LeadSelectionHaptic();
+  if ([card.accessibilityHint isEqualToString:@"lead-update"]) {
+    LeadPresentUpdateOptions(self, card, LeadAvailableUpdate());
+    return;
+  }
   LeadOpenTelegramURL(card.accessibilityHint);
 }
 
