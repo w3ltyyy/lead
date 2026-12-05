@@ -4,8 +4,8 @@
 </picture>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.0-111111?style=for-the-badge&labelColor=000000" alt="Version 2.0">
-  <img src="https://img.shields.io/badge/Telegram-13.1.1-229ED9?style=for-the-badge&logo=telegram&logoColor=white&labelColor=1a1a1a" alt="Telegram 13.1.1">
+  <img src="https://img.shields.io/badge/version-2.0.4-111111?style=for-the-badge&labelColor=000000" alt="Version 2.0.4">
+  <img src="https://img.shields.io/badge/Telegram-13.5-229ED9?style=for-the-badge&logo=telegram&logoColor=white&labelColor=1a1a1a" alt="Telegram 13.5">
   <img src="https://img.shields.io/badge/iOS-14%2B-555555?style=for-the-badge&logo=apple&logoColor=white&labelColor=1a1a1a" alt="iOS 14+">
   <img src="https://img.shields.io/badge/jailbreak%20%C2%B7%20sideload-supported-2ea043?style=for-the-badge&labelColor=1a1a1a" alt="Jailbreak and sideload">
 </p>
@@ -62,18 +62,19 @@
 - **Hide activity** — typing, recording, uploading and every other status, each on its own switch
 - **Read on reply** — chats stay unread until you answer
 - **Keep voice unplayed** — listen without marking as played
-- **Exceptions** — switch ghost mode off for a chat from its profile
+- **Exceptions** — switch ghost mode off for a chat or supergroup from its profile
 
 </td>
     <td valign="top" width="50%">
 
 ### 💬 Messages
-- **Anti-Revoke** — deleted messages stay, marked with 🗑 and the exact time
+- **Anti-Revoke** — deleted messages stay, marked with 🗑 and the exact time; choose private chats, groups or channels and exclude single chats
+- **Cleared chats** — when someone clears the chat for both sides, the messages stay with you
 - **Edit history** — ✏️ on edited messages, every version with a diff
 - **Message log** — all deleted & edited messages in one place
-- **Deletion banner** — optional pop-up when someone deletes a message
+- **Deletion notice** — a Dynamic Island–style banner when someone deletes a message: tap opens the chat, swipe up hides it
 - **Profile changes log** — names, usernames and photos
-- **Anti self-destruct** & **anti auto-delete**
+- **Anti self-destruct** & **anti auto-delete**, **hide the disappearing label**
 - **Forward without author** · **no screenshot alerts**
 
 </td>
@@ -85,6 +86,7 @@
 - **Save restricted media** — forward, copy and save from protected channels, groups and chats
 - **No ads** and **no proxy sponsor channel**
 - **App Store–restricted chats** become visible
+- **Show 18+ content** — the account setting Telegram hides on iOS
 - **Save deleted stories**, **unlock story saving**, **hide stories**
 
 </td>
@@ -95,8 +97,11 @@
 - **Confirm calls** — no accidental dialing
 - **Fake location** — any point on the map
 - **`#` on profiles** — ID and estimated sign-up year
-- **Settings export / import**, 10 languages, search
-- **Diagnostics log** for bug reports
+- **Custom device name** in Active Sessions · **fake Stars balance** (visual only)
+- **Update check** — a card in the menu when a new Lead is out
+- **Settings sync** between clients on one phone, **export / import**
+- **Compatibility check** — what of Lead works in your client
+- 11 languages, search, **diagnostics log** for bug reports
 
 </td>
   </tr>
@@ -108,24 +113,26 @@
 
 ### 📲 Sideload — no jailbreak
 
-Ready-made IPAs are posted in the [channel](https://t.me/leadgramm).
+Ready-made IPAs of Telegram, Swiftgram, Turrit and Nagram are posted in the [channel](https://t.me/leadgramm).
 
 > [!IMPORTANT]
 > Lead is **already inside** the IPA — sign it as usual and **don't add the dylib again**.
 > The **sideload fix is built in**, so a separate “sideload fixer” dylib isn't needed.
 
 > [!NOTE]
-> Notifications with message text work when your signing supports **App Groups**.
+> Notifications with message text and settings shared between clients work when your signing supports **App Groups**.
 
-**Injecting Lead yourself** (decrypted IPA required) — into the app *and* its notification extension:
+**Injecting Lead yourself** — take `Lead.dylib` from [Releases](https://github.com/w3ltyyy/lead/releases/latest) and a decrypted IPA. The script puts it into the app *and* its notification extension (and Swiftgram's share extension):
 
 ```bash
-python3 tools/inject_ipa.py Telegram.ipa --dylib packages/Lead.dylib
+python3 tools/inject_ipa.py Telegram.ipa -o Telegram-Lead.ipa --dylib Lead.dylib
 ```
+
+Then sign the result as usual, without adding the dylib again.
 
 ### 🔓 Jailbreak
 
-Install the `.deb` from the [channel](https://t.me/leadgramm) with your package manager, then restart Telegram.
+Get the `.deb` for your jailbreak — **rootful**, **rootless** or **RootHide** — from [Releases](https://github.com/w3ltyyy/lead/releases/latest) or the [channel](https://t.me/leadgramm), install it with your package manager, then restart Telegram.
 
 <br>
 
@@ -137,6 +144,8 @@ Install the `.deb` from the [channel](https://t.me/leadgramm) with your package 
 | ✅ | **Swiftgram 13.5** | Everything works |
 | ✅ | **Turrit 1.6.2** | Everything works |
 | ⚠️ | **Nagram 13.2.1** | Same API as the others, not fully tested yet |
+
+Older builds work too, as long as they're on Telegram API layer 232 or newer (Telegram 13.1.1 and later).
 
 > [!WARNING]
 > Telegram 13.5 turns on its **Rust MTProto** engine by default; Lead keeps the classic engine so its network features keep working. If they ever stop, Lead's menu says so, and **Compatibility Check** shows why.
@@ -171,7 +180,7 @@ Requires [Theos](https://theos.dev).
 make package FINALPACKAGE=1
 ```
 
-The `.deb` lands in `packages/`, the dylib in `.theos/_/Library/MobileSubstrate/DynamicLibraries/`.
+Everything lands in `packages/`: `Lead.dylib` for sideloading and three debs — `iphoneos-arm` (rootful), `iphoneos-arm64` (rootless) and `iphoneos-arm64e` (RootHide).
 
 </details>
 
@@ -179,13 +188,28 @@ The `.deb` lands in `packages/`, the dylib in `.theos/_/Library/MobileSubstrate/
 <summary><b>Update for a new Telegram version</b></summary>
 <br>
 
-Regenerate the embedded API from Telegram-iOS's `swift_scheme.tl` — not `schema.json`, which lags behind:
+A daily workflow (`.github/workflows/api-update.yml`) watches Telegram-iOS releases and opens a pull request with the regenerated API and a build. By hand:
 
 ```bash
-python3 tools/gen_api.py <Telegram-iOS>/submodules/TelegramApi/swift_scheme.tl Sources/tgapi/api_sources
+python3 tools/update_api.py --check
+python3 tools/update_api.py --apply release-13.6
 ```
 
-For a fork, `tools/extract_schema.py` recovers the schema straight from its app bundle.
+It downloads `swift_scheme.tl` for that tag (not `schema.json`, which lags behind), keeps the previous layer for forks that update later, and regenerates `Sources/tgapi/api_sources` with `tools/gen_api.py`. For a fork, `tools/extract_schema.py` recovers the schema straight from its app bundle.
+
+</details>
+
+<details>
+<summary><b>Publish a release</b></summary>
+<br>
+
+Bump the version in `layout/DEBIAN/control` and `kLeadTweakVersion`, write `changelogs/<version>.md` (`## ru` and `## en` sections — the in-app update card shows them), commit and push, then:
+
+```bash
+tools/release.sh
+```
+
+It builds from the pushed commit and attaches `Lead.dylib` and the three debs to a GitHub release. IPAs aren't published here.
 
 </details>
 
@@ -213,6 +237,8 @@ Lead is an **independent modification** of the Telegram app. It is **not affilia
 
 ### 🙏 Acknowledgements
 - **chocolate fluffy** — for the core code this project grew from
+- [Rus-IP](https://github.com/Rus-IP) — deleted-message scopes and exclusions, read-state, notification and share extension fixes
+- [Huseyin-Korkmaz](https://github.com/Huseyin-Korkmaz) — Turkish translation
 - A fork of [Aj3radi/TGExtra](https://github.com/Aj3radi/TGExtra)
 
 <br>
