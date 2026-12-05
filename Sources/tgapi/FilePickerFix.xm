@@ -1,4 +1,6 @@
 #import "Headers.h"
+#import <mach-o/dyld.h>
+#import <objc/runtime.h>
 
 static BOOL LeadIsNotificationExtensionProcess(void) {
 	NSBundle *bundle = [NSBundle mainBundle];
@@ -130,39 +132,65 @@ bool shouldFixFilePicker() {
 
 %end
 
+// The two picker classes are private Swift classes in LegacyMediaPickerUI, inside the
+// client's UI framework (TelegramUIFramework, TurritUIFramework...). Their ObjC names
+// carry a hash of the source file, so they're looked up by the readable part.
+//
+// Never objc_getClassList here: it realizes every class in the process, and doing that
+// on a background thread while Telegram 13.5 is still setting up its Swift metadata
+// crashes the app at launch (EXC_BAD_ACCESS, pc 0). objc_copyClassNamesForImage only
+// reads names, and objc_lookUpClass touches just the two classes we hook.
+static const char *const kDocumentPickerName = "_TtC19LegacyMediaPickerUIP33_64C09C3310C8117D77D0819BBA77FD8A28DocumentPickerViewController";
+static const char *const kICloudControllerName = "_TtC19LegacyMediaPickerUIP33_64C09C3310C8117D77D0819BBA77FD8A26LegacyICloudFileController";
+
+static BOOL LeadFindPickerClassNames(NSString **documentPicker, NSString **iCloudController) {
+	NSString *bundlePath = [NSBundle mainBundle].bundlePath;
+	uint32_t imageCount = _dyld_image_count();
+	for (uint32_t i = 0; i < imageCount; i++) {
+		const char *image = _dyld_get_image_name(i);
+		if (!image || !strstr(image, "UIFramework")) continue;
+		NSString *imagePath = [NSString stringWithUTF8String:image];
+		// Only the client's own frameworks; /private/var and /var are the same place.
+		if (![imagePath containsString:bundlePath.lastPathComponent]) continue;
+		unsigned int count = 0;
+		const char **names = objc_copyClassNamesForImage(image, &count);
+		if (!names) continue;
+		for (unsigned int j = 0; j < count; j++) {
+			const char *name = names[j];
+			if (!name || !strstr(name, "LegacyMediaPickerUI")) continue;
+			if (!*documentPicker && strstr(name, "DocumentPickerViewController")) {
+				*documentPicker = [NSString stringWithUTF8String:name];
+			} else if (!*iCloudController && strstr(name, "LegacyICloudFileController") && strncmp(name, "_Tt", 3) == 0) {
+				*iCloudController = [NSString stringWithUTF8String:name];
+			}
+			if (*documentPicker && *iCloudController) break;
+		}
+		free(names);
+		if (*documentPicker && *iCloudController) return YES;
+	}
+	return *documentPicker && *iCloudController;
+}
+
 __attribute__((constructor))
 static void initFileHooks() {
 	if (LeadIsNotificationExtensionProcess()) return;
-	// objc_getClassList realizes every class in the process: megabytes the share
-	// extension can't spare, and it has no file picker to fix.
+	// The share extension has no file picker to fix.
 	if ([[NSBundle mainBundle].bundlePath hasSuffix:@".appex"]) return;
 
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),	^{
-		
-		int numClasses = objc_getClassList(NULL, 0);
-		Class *classes = (__unsafe_unretained Class *)malloc(sizeof(Class) * numClasses);
-		numClasses = objc_getClassList(classes, numClasses);
-		
-		Class DocumentPickerViewController = Nil;
-		Class LegacyICloudFileController = Nil;
-		
-		for (int i = 0; i < numClasses; i++) {
-			const char *name = class_getName(classes[i]);
-			if (!name || !strstr(name, "LegacyMediaPickerUI")) continue;
-			if (strstr(name, "DocumentPickerViewController")) {
-				DocumentPickerViewController = classes[i];
-			} else if (strstr(name, "LegacyICloudFileController")) {
-				LegacyICloudFileController = classes[i];
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		Class documentPicker = objc_lookUpClass(kDocumentPickerName);
+		Class iCloudController = objc_lookUpClass(kICloudControllerName);
+		if (!documentPicker || !iCloudController) {
+			NSString *documentName = nil, *iCloudName = nil;
+			if (LeadFindPickerClassNames(&documentName, &iCloudName)) {
+				documentPicker = objc_lookUpClass(documentName.UTF8String);
+				iCloudController = objc_lookUpClass(iCloudName.UTF8String);
 			}
-			if (DocumentPickerViewController && LegacyICloudFileController) break;
 		}
-		
-		free(classes);
-		
-		if (DocumentPickerViewController && LegacyICloudFileController) {
+		if (documentPicker && iCloudController) {
 			%init(
-				LegacyMediaPickerDocumentViewController = DocumentPickerViewController,
-				LegacyMediaPickerUIICloudFileController = LegacyICloudFileController
+				LegacyMediaPickerDocumentViewController = documentPicker,
+				LegacyMediaPickerUIICloudFileController = iCloudController
 			);
 		} else {
 			customLog2(@"Failed to find required classes.");
