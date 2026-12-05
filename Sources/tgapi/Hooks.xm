@@ -584,6 +584,110 @@ static char kLeadOverridesCacheKey;
   return YES;
 }
 
+// ============================================================
+// Anti-Revoke for deletions that come as a push. While the app is suspended or
+// closed, Telegram's notification service extension gets loc-key MESSAGE_DELETED
+// and deletes the messages (and their media) straight from the database, without
+// any update passing through MtProtoKit. The extension reads the decrypted push
+// with JSONSerialization; for the ids Lead keeps, the loc-key is swapped for one
+// Telegram doesn't know, so it takes its "no action" branch (empty content, nothing
+// deleted), and the ids go to the app as deleted, like an updateDeleteMessages.
+// Telegram/NotificationService/Sources/NotificationService.swift, case "MESSAGE_DELETED".
+// ============================================================
+static id (*sOrigJSONObject)(id, SEL, NSData *, NSJSONReadingOptions, NSError **);
+
+static BOOL LeadKeepDeletedIds(uint8_t *ids, int32_t count, int64_t channelId, BOOL antiRevoke);
+
+static NSString *LeadPushString(NSDictionary *payload, NSString *key) {
+  id value = payload[key];
+  if ([value isKindOfClass:[NSString class]]) return value;
+  if ([value isKindOfClass:[NSNumber class]]) return [value stringValue];
+  return nil;
+}
+
+static NSDictionary *LeadKeepPushDeletion(NSDictionary *payload) {
+  NSString *fromId = LeadPushString(payload, @"from_id");
+  NSString *chatId = LeadPushString(payload, @"chat_id");
+  NSString *channelIdString = LeadPushString(payload, @"channel_id");
+  // Same peer order as Telegram; secret chats (encryption_id) aren't Lead's.
+  NSString *tag = nil, *scopeKey = nil;
+  int64_t channelId = 0;
+  if (fromId.longLongValue) {
+    tag = [@"u" stringByAppendingString:fromId];
+    scopeKey = kAntiRevokePrivate;
+  } else if (chatId.longLongValue) {
+    tag = [@"g" stringByAppendingString:chatId];
+    scopeKey = kAntiRevokeGroups;
+  } else if (channelIdString.longLongValue) {
+    channelId = channelIdString.longLongValue;
+    tag = channelIdString;
+  } else {
+    return nil;
+  }
+
+  NSMutableArray<NSNumber *> *ids = [NSMutableArray array];
+  NSString *single = LeadPushString(payload, @"msg_id");
+  if (single.intValue) {
+    [ids addObject:@(single.intValue)];
+  } else {
+    for (NSString *part in [LeadPushString(payload, @"messages") componentsSeparatedByString:@","]) {
+      if (part.intValue) [ids addObject:@(part.intValue)];
+    }
+  }
+  if (!ids.count) return nil;
+
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  BOOL antiRevoke = [defaults boolForKey:kAntiRevoke];
+  if (antiRevoke && [[defaults arrayForKey:kAntiRevokeExcludedChannels] containsObject:tag]) antiRevoke = NO;
+  if (antiRevoke) {
+    // A channel id can be a supergroup or a channel: kept if either kind is.
+    BOOL kindOn = scopeKey ? [defaults boolForKey:scopeKey]
+                           : ([defaults boolForKey:kAntiRevokeGroups] || [defaults boolForKey:kAntiRevokeChannels]);
+    if (!kindOn) antiRevoke = NO;
+  }
+
+  NSMutableData *buffer = [NSMutableData dataWithLength:ids.count * 4];
+  int32_t *raw = (int32_t *)buffer.mutableBytes;
+  for (NSUInteger k = 0; k < ids.count; k++) raw[k] = ids[k].intValue;
+  // Records the kept ids (handed to the app) and zeroes them in the buffer.
+  if (!LeadKeepDeletedIds((uint8_t *)raw, (int32_t)ids.count, channelId, antiRevoke)) return nil;
+
+  NSMutableArray<NSString *> *rest = [NSMutableArray array];
+  for (NSUInteger k = 0; k < ids.count; k++) {
+    if (raw[k]) [rest addObject:[NSString stringWithFormat:@"%d", raw[k]]];
+  }
+  NSMutableDictionary *patched = [payload mutableCopy];
+  if (rest.count) {
+    // Only some are kept: Telegram deletes the rest as usual.
+    [patched removeObjectForKey:@"msg_id"];
+    patched[@"messages"] = [rest componentsJoinedByString:@","];
+  } else {
+    patched[@"loc-key"] = @"LEAD_KEPT_DELETED";
+  }
+  NSLog(@"[Lead] Kept %lu of %lu messages a push deleted", (unsigned long)(ids.count - rest.count), (unsigned long)ids.count);
+  return patched;
+}
+
+static id LeadJSONObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions options, NSError **error) {
+  id result = sOrigJSONObject(self, _cmd, data, options, error);
+  if ([result isKindOfClass:[NSDictionary class]] &&
+      [((NSDictionary *)result)[@"loc-key"] isEqual:@"MESSAGE_DELETED"]) {
+    @try {
+      NSDictionary *patched = LeadKeepPushDeletion(result);
+      if (patched) return patched;
+    } @catch (NSException *e) {
+      NSLog(@"[Lead] Push deletion guard failed: %@", e);
+    }
+  }
+  return result;
+}
+
+static void LeadInstallDeletePushGuard(void) {
+  Method method = class_getClassMethod([NSJSONSerialization class], @selector(JSONObjectWithData:options:error:));
+  if (!method || sOrigJSONObject) return;
+  sOrigJSONObject = (id (*)(id, SEL, NSData *, NSJSONReadingOptions, NSError **))method_setImplementation(method, (IMP)LeadJSONObject);
+}
+
     static NSData *neutralizePayload(NSData *data, BOOL antiRevoke,
                                      BOOL antiSelfDestruct, BOOL antiAutoDelete) {
   if (!data || data.length < 8 || !(antiRevoke || antiSelfDestruct || antiAutoDelete))
@@ -883,6 +987,7 @@ extern "C" BOOL LeadSendRawRequest(NSData *payload, void (^done)(NSData *result,
   [TLParser loadPersistedIds];
 
   if (inExtension) {
+    LeadInstallDeletePushGuard();
     return;
   }
 
