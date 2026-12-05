@@ -46,6 +46,9 @@ for deb in "$WORK"/*.deb; do
   rm -rf "${UNPACKED:?}"
 done
 
+# Launch crashes and deadlocks that broke past releases (see tools/preflight.py).
+python3 tools/preflight.py --dylib "$WORK/Lead.dylib" --release none || fail "preflight found problems"
+
 BODY="$WORK/notes.md"
 cat "$NOTES" > "$BODY"
 {

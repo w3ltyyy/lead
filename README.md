@@ -211,6 +211,14 @@ tools/release.sh
 
 It builds from the pushed commit and attaches `Lead.dylib` and the three debs to a GitHub release. IPAs aren't published here.
 
+Before posting anything, run the preflight check. It fails on the mistakes that broke past releases (scanning every class at launch, main-queue observers and other waits that can hang launch, a stale or mismatched `release/`) and warns when a client lacks a class Lead hooks. `release.sh` runs it too:
+
+```bash
+python3 tools/preflight.py
+```
+
+It can't launch the clients: every IPA still needs a cold start on a real device, and launch changes need a tester on iOS 15/16.
+
 </details>
 
 <br>
